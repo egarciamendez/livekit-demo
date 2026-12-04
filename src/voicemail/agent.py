@@ -8,7 +8,7 @@ from loguru import logger
 
 from voicebot.chat import user_lines
 from voicebot.locale.nl import NL
-from voicebot.text.caller import clean_speech, informal_caller, message_from
+from voicebot.text.caller import clean_speech, ends_with, informal_caller, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
 from voicebot.text.safety import safe_reaction
 from voicemail.exits import VoicemailCall
@@ -123,7 +123,11 @@ class Voicemail(VoicemailCall):
             raise ToolError("Het bericht ontbreekt. Vraag de beller waar het over gaat.")
         self.turns_at_note = len(transcript)
         self.pending = {"naam": naam.strip(), "telefoonnummer": number, "bericht": bericht, "dringend": dringend}
-        lines = [safe_reaction(reactie, self.lang), NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]
+        # A reaction only right after the message: after "ja, klopt" to a read-back it hangs in the air
+        reaction = safe_reaction(reactie, self.lang) if ends_with(transcript, bericht, self.lang) else ""
+        if reactie and not reaction:
+            logger.info("reactie niet gezegd, bericht was niet de laatste beurt: {!r}", reactie)
+        lines = [reaction, NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]
         # Not interruptible: a stray "ja" or bit of echo must not cut off the question the caller has to answer
         self.closing_question = ctx.session.say(" ".join(line for line in lines if line), allow_interruptions=False)
 
@@ -164,8 +168,9 @@ class Voicemail(VoicemailCall):
             clean_speech(" ".join(self._transcript()[self.turns_at_note :]), self.lang) if iets_toegevoegd else ""
         )
         # Asking for priority gets a factual answer about the note, never a promise about when someone calls back
+        # Not when it is already noted as urgent: note_message has already said so
         acknowledgement = ""
-        if voorrang_gevraagd:
+        if voorrang_gevraagd and not self.pending["dringend"]:
             self.pending["dringend"] = True
             acknowledgement = NOTED_URGENT_DONE + " "
         await self.finish_call(ctx.session, aanvulling, acknowledgement)

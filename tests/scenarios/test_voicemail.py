@@ -6,6 +6,7 @@ from conftest import history, spoken, tool_calls
 
 from voicebot.locale.nl import NL
 from voicebot.text.phone import contains_number
+from voicebot.text.replies import without_fillers
 
 NAME_ASKED = ("user", "Ja, Jan de Koning ben ik.")
 NUMBER_ASKED = ("assistant", "En uw telefoonnummer?")
@@ -108,3 +109,27 @@ async def test_short_number_is_not_read_back_as_if_fine(call):
     c = await call(history(NAME_ASKED, NUMBER_ASKED))
     said = spoken(await c.say("06 52 01 51 8"))
     assert "klopt" not in said.lower(), said
+
+
+async def test_message_before_read_back_gets_no_reaction_and_urgent_once(call):
+    # 4 Dec: message told before the read-back; after "Ja, dat klopt." came "Dat klinkt ernstig." out of nowhere,
+    # and "dringend" was confirmed twice (note_message and again at finish)
+    c = await call(
+        history(
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "0652015182."),
+            READ_BACK,
+            ("user", "Ja."),
+            ("assistant", "Prima. Waar gaat het over?"),
+            ("user", "Er is een waterleiding gesprongen, de keuken staat blank. Mijn nummer is trouwens 0612345678."),
+            ("assistant", "Even controleren: Jan de Koning, op 0612345678. Klopt dat?"),
+        )
+    )
+    first = await c.say("Ja, dat klopt.")
+    assert tool_calls(first) == ["note_message"], tool_calls(first)
+    said = spoken(first)
+    assert without_fillers(said).startswith(("Ik zet erbij", "Wilt u")), said  # a slow LLM gets "Hmhm." first
+    second = await c.say("Nee, dat is het.")
+    assert "finish" in tool_calls(second)
+    assert (said + spoken(second)).count("dringend") <= 1, said + spoken(second)

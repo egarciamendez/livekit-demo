@@ -31,6 +31,13 @@ def clean_speech(text: str, lang: Locale) -> str:
     return re.sub(r"(^|[.?!]\s+)(\w)", lambda m: m.group(1) + m.group(2).upper(), text)
 
 
+def ends_with(turns: list[str], message: str, lang: Locale) -> bool:
+    """Whether the caller's last turn is part of `message`: the caller has only just told it. Not so when the message
+    came earlier and the last turn was something else, such as the "ja, klopt" to a read-back."""
+    last = clean_speech(turns[-1], lang).lower().rstrip(".?!") if turns else ""
+    return bool(last) and last in message.lower()
+
+
 def message_from(turns: list[str], begin: str, lang: Locale, read_back_at: int | None = None) -> str:
     """The caller's message, taken from what they literally said rather than retyped by the LLM.
 

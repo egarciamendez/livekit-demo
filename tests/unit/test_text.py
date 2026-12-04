@@ -1,9 +1,24 @@
 """Text handling: cleaning the caller's speech and the model's replies, message extraction, reaction filter."""
 
 from voicebot.locale.nl import NL
-from voicebot.text.caller import clean_speech, message_from
+from voicebot.text.caller import clean_speech, ends_with, message_from
 from voicebot.text.replies import spoken_reply, without_fillers
 from voicebot.text.safety import safe_reaction
+
+
+class TestEndsWith:
+    MESSAGE = "Het gaat over de verwarming die stuk is."
+
+    def test_message_just_told(self):
+        assert ends_with(["Jan.", "Ja.", "Het gaat over de verwarming die, uh, stuk is."], self.MESSAGE, NL)
+
+    def test_confirmation_after_the_message(self):
+        # 4 Dec: message, read-back, "Ja, dat klopt." -> "Dat klinkt ernstig." came out of nowhere
+        assert not ends_with(["Het gaat over de verwarming die stuk is.", "Ja, dat klopt."], self.MESSAGE, NL)
+
+    def test_empty(self):
+        assert not ends_with([], self.MESSAGE, NL)
+        assert not ends_with(["Uh."], self.MESSAGE, NL)
 
 
 class TestCleanSpeech:
