@@ -1,0 +1,18 @@
+# IDE (the shared run configuration lives in .run/)
+.idea/
+.mcp.json
+
+# Secrets
+.env.local
+.env*.local
+
+# Runtime output: logs and saved messages (callers' personal data)
+logs/
+messages.jsonl
+
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
