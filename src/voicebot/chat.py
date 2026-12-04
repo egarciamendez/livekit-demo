@@ -12,6 +12,20 @@ def user_lines(chat_ctx: llm.ChatContext) -> list[str]:
     ]
 
 
+def last_exchange(chat_ctx: llm.ChatContext) -> tuple[str, str]:
+    """The agent's last line and what the caller said after it (consecutive caller turns joined): the caller's
+    newest words and what they respond to. ("", "") when the caller hasn't spoken since the agent did."""
+    caller: list[str] = []
+    for item in reversed(chat_ctx.items):
+        if not isinstance(item, llm.ChatMessage):
+            continue
+        if item.role == "user":
+            caller.insert(0, (item.text_content or "").strip())
+        elif item.role == "assistant":
+            return (without_fillers(item.text_content or "") if caller else "", " ".join(t for t in caller if t))
+    return "", " ".join(t for t in caller if t)
+
+
 def clean_history(chat_ctx: llm.ChatContext) -> llm.ChatContext:
     """A copy of the chat history without the filler sounds and audio tags in the agent's own lines.
 

@@ -9,10 +9,17 @@ from livekit.agents.voice import SpeechHandle
 from voicebot.agent import VoiceAgent
 from voicebot.call import hang_up
 from voicebot.chat import user_lines
-from voicebot.text.caller import clean_speech, is_closing
+from voicebot.text.caller import clean_speech
 from voicebot.text.phone import normalize_phone
 from voicemail import store
-from voicemail.phrases import MAX_LLM_FAILURES, MAX_SILENCE_NUDGES, MAX_USER_TURNS, REGISTERS, SILENCE_NUDGE
+from voicemail.phrases import (
+    GOODBYE_WAIT,
+    MAX_LLM_FAILURES,
+    MAX_SILENCE_NUDGES,
+    MAX_USER_TURNS,
+    REGISTERS,
+    SILENCE_NUDGE,
+)
 
 
 class VoicemailCall(VoiceAgent):
@@ -88,8 +95,10 @@ class VoicemailCall(VoiceAgent):
         transcript = [line for line in user_lines(chat_ctx) if line]
         if self.pending is not None:
             # The caller was answering "nog iets?": keep their words as the addition, unless it was just a goodbye
+            # (not known: keep them; a goodbye too many in the message beats a lost addition)
             after = transcript[self.turns_at_note :]
-            aanvulling = "" if after and is_closing(after[-1], self.lang) else clean_speech(" ".join(after), self.lang)
+            closing = self.caller_signal("closing", chat_ctx)
+            aanvulling = "" if after and closing else clean_speech(" ".join(after), self.lang)
             asyncio.create_task(self.finish_call(self.session, aanvulling))
             return ""
         if failures < MAX_LLM_FAILURES:
@@ -101,8 +110,8 @@ class VoicemailCall(VoiceAgent):
     async def finish_without_message(self, session: AgentSession, naam: str, telefoonnummer: str) -> None:
         """The caller says goodbye before leaving a message ("ja klopt, doei"): save a callback request and hang up
         straight away. A ToolError here would cost an extra, sometimes slow, LLM round while the caller waits."""
-        transcript = self._transcript()
-        if not transcript or not is_closing(transcript[-1], self.lang):
+        # Classified since the caller's turn came in, so normally there already; not known in time = not a goodbye
+        if not await self.wait_caller_signal("closing", within=GOODBYE_WAIT):
             # Not a goodbye: the model jumped ahead, the caller still has to tell what it is about
             raise ToolError("Er is nog geen bericht genoteerd. Vraag waar het over gaat en roep note_message aan.")
         fields = {

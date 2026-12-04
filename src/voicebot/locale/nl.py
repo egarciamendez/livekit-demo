@@ -18,7 +18,6 @@ NL = Locale(
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
     hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:ja|jawel|nou|oké|ok|okay|hoor)\b[,.!]?\s*)+", re.IGNORECASE),
-    closing_words=re.compile(r"\b(?:doei|dag|tot ziens|dat was het|dat is het|nee hoor|nee,? dank)\b", re.IGNORECASE),
     # The caller addressing the agent informally: "jij", "dank je", "heb je …", "hoi", "doei". Not "weet je": that
     # is usually the generic "je" ("dan weet je het niet meer"), not said to the agent.
     informal_address=re.compile(

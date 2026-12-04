@@ -8,6 +8,7 @@ from loguru import logger
 
 from voicebot.chat import user_lines
 from voicebot.locale.nl import NL
+from voicebot.signals import Classifier
 from voicebot.text.caller import clean_speech, ends_with, informal_caller, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
 from voicebot.text.safety import safe_reaction
@@ -18,15 +19,22 @@ from voicemail.phrases import (
     NOTED_URGENT_DONE,
     REGISTERS,
 )
+from voicemail.signals import caller_classifier
 
 INSTRUCTIONS = (Path(__file__).parent / "prompts" / "nl.md").read_text(encoding="utf-8").strip()
 
 
 class Voicemail(VoicemailCall):
-    def __init__(self, chat_ctx: llm.ChatContext | None = None) -> None:
-        """`chat_ctx` starts the agent mid-call (tests); a real call starts empty."""
+    def __init__(self, chat_ctx: llm.ChatContext | None = None, signals: Classifier | None = None) -> None:
+        """`chat_ctx` starts the agent mid-call (tests); a real call starts empty. `signals` answers questions about
+        the caller's turns (default: the model from the environment)."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
-        super().__init__(instructions=self._current_instructions(), lang=NL, chat_ctx=chat_ctx)
+        super().__init__(
+            instructions=self._current_instructions(),
+            lang=NL,
+            chat_ctx=chat_ctx,
+            signals=signals or caller_classifier(),
+        )
 
     def _current_instructions(self) -> str:
         return INSTRUCTIONS.replace("{aanspreekvorm}", REGISTERS[self.register]["aanspreekvorm"])

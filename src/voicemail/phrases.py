@@ -53,6 +53,9 @@ REGISTERS = {
 NOTED_URGENT = "Ik zet erbij dat het dringend is."
 NOTED_URGENT_DONE = "Ik heb erbij gezet dat het dringend is."
 
+# finish without a message waits this long for the answer to "is the caller saying goodbye?" (normally there
+# already: it is asked as soon as the caller's turn comes in)
+GOODBYE_WAIT = 2.0
 # The LLM failing this many calls in a row (each with its retries) ends the call from code
 MAX_LLM_FAILURES = 2
 # A silent caller (no message noted yet) is asked whether they are still there this many times, then the call ends

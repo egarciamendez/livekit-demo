@@ -1,4 +1,4 @@
-"""The caller's words: cleaning speech, cues in it (informal address, goodbye), finding the message."""
+"""The caller's words: cleaning speech, cues in it (informal address), finding the message."""
 
 import re
 
@@ -15,11 +15,6 @@ def informal_caller(text: str, first_turn: bool, lang: Locale) -> bool:
         words = re.findall(r"[^\W\d_]+", lang.intro_words.sub(" ", text))
         return len(words) == 1 and words[0][:1].isupper()
     return False
-
-
-def is_closing(text: str, lang: Locale) -> bool:
-    """Whether the caller is winding down ("doei", "dat was het")."""
-    return bool(lang.closing_words.search(text))
 
 
 def clean_speech(text: str, lang: Locale) -> str:

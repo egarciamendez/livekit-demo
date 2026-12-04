@@ -4,6 +4,7 @@
 - A slow reply gets a filler sound first; the reply itself is one line, no repeats, no tags.
 - A turn with a tool call says nothing of its own: the tools speak fixed text.
 - Numbers are read aloud in digit pairs.
+- The caller's newest words are classified (`signals`) next to the reply, never in its way.
 Subclasses supply the instructions (`instructions_for`) and, optionally, notes from code (`code_note`).
 """
 
@@ -14,16 +15,27 @@ from livekit.agents.types import FlushSentinel
 from livekit.agents.voice.generation import update_instructions as set_instructions
 from loguru import logger
 
-from voicebot.chat import annotate_last_user_turn, clean_history
+from voicebot.chat import annotate_last_user_turn, clean_history, last_exchange
 from voicebot.fillers import choose_filler, with_filler
 from voicebot.locale import Locale
+from voicebot.signals import Classifier
 from voicebot.text.replies import spoken_reply
 from voicebot.text.speakable import speakable_stream
 
 
 class VoiceAgent(Agent):
-    def __init__(self, *, instructions: str, lang: Locale, chat_ctx: llm.ChatContext | None = None, **kwargs) -> None:
+    def __init__(
+        self,
+        *,
+        instructions: str,
+        lang: Locale,
+        chat_ctx: llm.ChatContext | None = None,
+        signals: Classifier | None = None,
+        **kwargs,
+    ) -> None:
+        """`signals` answers questions about each caller turn; a "closing" answer keeps fillers off a goodbye."""
         super().__init__(instructions=instructions, chat_ctx=chat_ctx, **kwargs)
+        self.signals = signals
         self.base_instructions = instructions
         self.lang = lang  # the caller's language: words the code listens for, filler sounds, digit words
         self.filler_turn = -10  # the caller turn whose reply last got a filler sound
@@ -44,16 +56,47 @@ class VoiceAgent(Agent):
         may not have it yet."""
         return ""
 
+    def caller_signal(self, name: str, chat_ctx: llm.ChatContext | None = None) -> bool | None:
+        """The answer to question `name` about the caller's newest words, if it is already there; None otherwise.
+        `chat_ctx`: the conversation to look at (default: the agent's own)."""
+        if self.signals is None:
+            return None
+        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
+        answers = self.signals.peek(text, context) if text else None
+        return None if answers is None else answers.get(name)
+
+    async def wait_caller_signal(
+        self, name: str, within: float, chat_ctx: llm.ChatContext | None = None
+    ) -> bool | None:
+        """Like caller_signal, waiting at most `within` seconds for the answer."""
+        if self.signals is None:
+            return None
+        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
+        answers = await self.signals.get(text, context, within) if text else None
+        return None if answers is None else answers.get(name)
+
     async def llm_node(
         self, chat_ctx: llm.ChatContext, tools: list[llm.Tool], model_settings: ModelSettings
     ) -> AsyncIterator[llm.ChatChunk | str | FlushSentinel]:
         """The LLM's reply as it should be spoken, with a filler sound first if the LLM is slow."""
         # Counted from the context, not self.user_turns: a preemptive reply starts before on_user_turn_completed
         turn = sum(1 for item in chat_ctx.items if isinstance(item, llm.ChatMessage) and item.role == "user")
-        filler = None if self.filler_turn == turn - 1 else choose_filler(chat_ctx, self.lang)
-        async for chunk in with_filler(self._spoken_reply(chat_ctx, tools, model_settings), filler):
-            if filler is not None and chunk is filler:
+        # The caller's newest words are classified next to the reply; a filler, chosen only when it is due, can use
+        # the answer. The question is started here: a preemptive reply comes before on_user_turn_completed.
+        if self.signals is not None:
+            context, text = last_exchange(chat_ctx)
+            if text:
+                self.signals.start(text, context)
+
+        def filler() -> str | None:
+            if self.filler_turn == turn - 1:
+                return None
+            sound = choose_filler(chat_ctx, self.lang, closing=self.caller_signal("closing", chat_ctx))
+            if sound:
                 self.filler_turn = turn
+            return sound
+
+        async for chunk in with_filler(self._spoken_reply(chat_ctx, tools, model_settings), filler):
             yield chunk
 
     async def _spoken_reply(
