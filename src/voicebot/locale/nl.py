@@ -19,7 +19,7 @@ NL = Locale(
     # The caller addressing the agent informally: "jij", "dank je", "heb je …", "hoi", "doei". Not "weet je": that
     # is usually the generic "je" ("dan weet je het niet meer"), not said to the agent.
     informal_address=re.compile(
-        r"\b(?:jij|jou|jouw|joh|hoi|doei|dank je|"
+        r"\b(?:jij|jou|jouw|joh|hoi|doei|dank je|je spreekt met|"
         r"(?:heb|hebt|kun|kan|wil|zou|hoor|snap|begrijp|spreek|zei|bedoel|ben) je)\b",
         re.IGNORECASE,
     ),

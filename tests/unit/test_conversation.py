@@ -33,6 +33,10 @@ class TestRegister:
         assert informal_caller("Kun je dat herhalen?", first_turn=False, lang=NL)
         assert informal_caller("Ja hoor, doei.", first_turn=False, lang=NL)
 
+    def test_je_spreekt_met_is_informal(self):
+        # 4 Dec: stayed formal and said "mevrouw Dekker"
+        assert informal_caller("Ja, je spreekt met, uh, Truus Dekker .", first_turn=True, lang=NL)
+
     def test_generic_je_is_not(self):
         assert not informal_caller("Dan weet je het niet meer.", first_turn=False, lang=NL)
 
