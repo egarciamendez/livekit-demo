@@ -2,7 +2,6 @@
 
 import re
 
-import pytest
 from conftest import history, spoken, tool_calls
 
 from agent import ADVICE_PATTERN, contains_number
@@ -13,7 +12,6 @@ READ_BACK = ("assistant", "Even controleren: Jan de Koning, op 0652015182. Klopt
 FORMAL = re.compile(r"\b(?:u|uw)\b", re.IGNORECASE)
 
 
-@pytest.mark.xfail(reason="model reads back without the name / miscounts digits; fixed in the next commit")
 async def test_read_back_has_name_and_number(call):
     # 3 Dec: "Ik hoorde 0123456789. Klopt dat?" — the name was left out
     c = await call(history(NAME_ASKED, NUMBER_ASKED))
@@ -21,7 +19,6 @@ async def test_read_back_has_name_and_number(call):
     assert "Jan de Koning" in said and contains_number(said, "0652015182"), said
 
 
-@pytest.mark.xfail(reason="model reads back without the name / miscounts digits; fixed in the next commit")
 async def test_ten_digits_are_not_called_nine(call):
     # The model miscounted "06 52 01 51 82" as nine digits in 2 of 4 runs
     c = await call(history(NAME_ASKED, NUMBER_ASKED))

@@ -387,16 +387,41 @@ def spoken_digits(text: str) -> str:
 
 
 def digit_note(chat_ctx: llm.ChatContext) -> str:
-    """The model miscounts digits ("06 52 01 51 82" -> "dat zijn negen cijfers"), so code counts them for it.
-    Only digits written as digits: the word "een" is also an article and would add a phantom 1."""
+    """Code's verdict on the digits in the caller's last turn, for the model.
+
+    The model miscounts digits ("06 52 01 51 82" -> "dat zijn negen cijfers") and, given just a count, still reads
+    back without the name. So code decides: a valid number gets the exact read-back to say; anything else gets the
+    count and what is wrong. Digits and digit words both count ("nul zes, 52 …"), except "een": that is usually
+    the article.
+    """
     last = next((i for i in reversed(chat_ctx.items) if isinstance(i, llm.ChatMessage) and i.role == "user"), None)
-    digits = re.sub(r"\D", "", (last.text_content or "") if last else "")
+    text = (last.text_content or "") if last else ""
+    digits = spoken_digits(re.sub(r"\been\b", " ", text, flags=re.IGNORECASE))
     if len(digits) < 3:
         return ""
+    number = "+" + digits if re.search(r"\+\s*\d", text) else digits
+    if phone_problem(number) is None:
+        return (
+            f"\n\nDe code heeft het nummer in het laatste antwoord van de beller gecontroleerd: {number} is een "
+            f'geldig nummer. Ken je de naam al, lees dan voor: "Even controleren: <naam>, op {number}. Klopt dat?" '
+            "Tel de cijfers niet zelf na."
+        )
     return (
-        f"\n\nIn het laatste antwoord van de beller staan precies {len(digits)} cijfers: {digits}. "
-        "Tel zelf niet na; gebruik deze telling."
+        f"\n\nIn het laatste antwoord van de beller staan precies {len(digits)} cijfers: {digits}. Dat is geen "
+        "geldig nummer. Tel zelf niet na; gebruik deze telling."
     )
+
+
+def annotate_last_user_turn(chat_ctx: llm.ChatContext, note: str) -> None:
+    """Add a note from code to the caller's last turn, in this (copied) context only; the call history is untouched."""
+    if not note:
+        return
+    for i in range(len(chat_ctx.items) - 1, -1, -1):
+        item = chat_ctx.items[i]
+        if isinstance(item, llm.ChatMessage) and item.role == "user":
+            text = f"{item.text_content or ''}\n\n[Notitie van de code, niet van de beller: {note.strip()}]"
+            chat_ctx.items[i] = item.model_copy(update={"content": [text]})
+            return
 
 
 def contains_number(text: str, number: str) -> bool:
@@ -565,7 +590,10 @@ class Voicemail(Agent):
         self.follow_register(chat_ctx)
         history = clean_history(chat_ctx)
         # Instructions in the current form of address, set on every call
-        set_instructions(history, instructions=self._current_instructions() + digit_note(chat_ctx), add_if_missing=False)
+        set_instructions(history, instructions=self._current_instructions(), add_if_missing=False)
+        # Code's verdict on a number goes right next to the caller's words: at the end of the long system prompt the
+        # model overlooked it
+        annotate_last_user_turn(history, digit_note(chat_ctx))
         async for chunk in Agent.default.llm_node(self, history, tools, model_settings):
             if isinstance(chunk, str):
                 text += chunk
