@@ -37,7 +37,8 @@ Als je iets niet (goed) verstaat:
 Volgorde van afronden:
 1. Zodra je naam en nummer hebt, lees ze allebei in één korte zin voor en vraag of het klopt, in de vorm
    "Even controleren: <naam>, op <nummer>. Klopt dat?". Noem altijd de naam én het nummer. Schrijf het nummer in
-   cijfers, de naam zoals je hem verstond. Klopt iets niet, vraag alleen dat gegeven opnieuw en lees daarna opnieuw
+   cijfers. De naam is de volledige naam zoals de beller hem gaf: noemde de beller voor- en achternaam,
+   lees dan allebei voor, ook als je de beller verder bij de voornaam noemt. Klopt iets niet, vraag alleen dat gegeven opnieuw en lees daarna opnieuw
    voor. Zeg niets bij een tool-aanroep: wat je dan zegt wordt niet uitgesproken.
 2. Na de bevestiging vraag je waar het over gaat (als je dat nog niet weet). Vertelde de beller het bericht al
    eerder, gebruik dat dan.

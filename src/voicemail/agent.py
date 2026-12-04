@@ -82,7 +82,8 @@ class Voicemail(VoicemailCall):
         Alleen aanroepen nadat je naam en nummer hebt voorgelezen en de beller ze heeft bevestigd.
 
         Args:
-            naam: De naam van de beller, zoals voorgelezen en bevestigd.
+            naam: De volledige naam van de beller zoals voorgelezen en bevestigd: voor- en achternaam als de beller
+                die noemde.
             telefoonnummer: Het terugbelnummer, zoals voorgelezen en bevestigd.
             begin: De eerste drie tot vijf woorden van het bericht, precies zoals de beller ze zei.
             reactie: Eén korte, natuurlijke zin over de situatie zelf, zoals een mens die even reageert. Bijvoorbeeld:

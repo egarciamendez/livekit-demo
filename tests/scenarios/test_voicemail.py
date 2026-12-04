@@ -20,6 +20,13 @@ async def test_read_back_has_name_and_number(call):
     assert "Jan de Koning" in said and contains_number(said, "0652015182", NL), said
 
 
+async def test_informal_caller_read_back_has_full_name(call):
+    # 4 Dec: "je spreekt met Willem van Asperen" was read back and saved as just "Willem"
+    c = await call(history(("user", "Ja, je spreekt met Willem van Asperen."), ("assistant", "Goed. En je nummer?")))
+    said = spoken(await c.say("06 12 34 56 78"))
+    assert "van Asperen" in said.replace("Van Asperen", "van Asperen"), said
+
+
 async def test_ten_digits_are_not_called_nine(call):
     # The model miscounted "06 52 01 51 82" as nine digits in 2 of 4 runs
     c = await call(history(NAME_ASKED, NUMBER_ASKED))

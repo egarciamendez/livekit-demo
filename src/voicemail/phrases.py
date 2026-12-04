@@ -37,7 +37,7 @@ REGISTERS = {
             '- De beller praat informeel, dus zeg "je" en "jij" tegen de beller, nooit "u" (ook "dank je", niet\n'
             '  "dank u").\n'
             "- Je mag de voornaam van de beller af en toe noemen, niet in elke zin. Bij het voorlezen ter controle\n"
-            "  noem je de naam zoals de beller hem gaf."
+            "  en in note_message gebruik je de volledige naam zoals de beller hem gaf, met achternaam."
         ),
         "goodbye": "Dank je wel, je bericht is genoteerd. We bellen je zo snel mogelijk terug. Dag!",
         "ask_anything_else": "Wil je verder nog iets doorgeven?",
