@@ -13,7 +13,7 @@ CALLER = (
     ),
 )
 
-# Whether the caller is informal, asked on its own, with examples, to a fast model (REGISTER_MODEL): as part of a
+# Whether the caller is informal, asked on its own, with examples, to a fast model (SIGNAL_MODEL): as part of a
 # broader question, or left to the conversation model, it went wrong far too often. Asked next to the reply, so the
 # switch to "je" applies from the reply after the informal turn (see VoicemailCall.follow_register).
 REGISTER = (
@@ -45,9 +45,7 @@ def caller_classifier() -> Classifier | None:
 
 
 def register_classifier() -> Classifier | None:
-    return Classifier.from_env(
-        "one turn of a Dutch caller talking to a voicemail assistant", REGISTER, model_var="REGISTER_MODEL"
-    )
+    return Classifier.from_env("one turn of a Dutch caller talking to a voicemail assistant", REGISTER)
 
 
 def reaction_classifier() -> Classifier | None:

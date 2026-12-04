@@ -33,7 +33,7 @@ class Locale:
     hesitation: re.Pattern = re.compile(r"(?!)")  # "uh", "uhm", with the commas around them
     # Words that open a reply rather than the message: "ja", "nou", "oké" (only stripped at the very start)
     lead_in: re.Pattern = re.compile(r"(?!)")
-    advice: re.Pattern = re.compile(r"(?!)")  # advice, instructions, promises: never spoken by the agent
+    advice: re.Pattern = re.compile(r"(?!)")  # absolute no-gos (calls, promises): never spoken by the agent
 
     fillers: Fillers = Fillers("", "", "")
 

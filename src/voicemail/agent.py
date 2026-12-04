@@ -17,19 +17,24 @@ from voicemail.phrases import (
     GREETING,
     NOTED_URGENT,
     NOTED_URGENT_DONE,
+    REACTION_WAIT,
     REGISTERS,
 )
-from voicemail.signals import caller_classifier, register_classifier
+from voicemail.signals import caller_classifier, reaction_classifier, register_classifier
 
 INSTRUCTIONS = (Path(__file__).parent / "prompts" / "nl.md").read_text(encoding="utf-8").strip()
 
 
 class Voicemail(VoicemailCall):
     def __init__(
-        self, chat_ctx: llm.ChatContext | None = None, signals: tuple[Classifier | None, ...] | None = None
+        self,
+        chat_ctx: llm.ChatContext | None = None,
+        signals: tuple[Classifier | None, ...] | None = None,
+        reaction_check: Classifier | None = None,
     ) -> None:
         """`chat_ctx` starts the agent mid-call (tests); a real call starts empty. `signals` answer questions about
-        the caller's turns (default: goodbye and form of address, on the models from the environment)."""
+        the caller's turns (default: goodbye and form of address); `reaction_check` judges the reaction to the
+        message (default: advice). Defaults use the model from the environment."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
         super().__init__(
             instructions=self._current_instructions(),
@@ -37,6 +42,7 @@ class Voicemail(VoicemailCall):
             chat_ctx=chat_ctx,
             signals=(caller_classifier(), register_classifier()) if signals is None else signals,
         )
+        self.reaction_check = reaction_check or reaction_classifier()
 
     def _current_instructions(self) -> str:
         return INSTRUCTIONS.replace("{aanspreekvorm}", REGISTERS[self.register]["aanspreekvorm"])
@@ -46,8 +52,11 @@ class Voicemail(VoicemailCall):
         return self._current_instructions()
 
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
+        """The number check on the caller's last turn, and the form of address: the model keeps the "u" of its own
+        earlier replies when "je" is only in the system prompt."""
         lines = user_lines(chat_ctx)
-        return number_note(lines[-1], self.lang) if lines else ""
+        notes = [number_note(lines[-1], self.lang) if lines else "", REGISTERS[self.register].get("note", "")]
+        return " ".join(note for note in notes if note)
 
     async def on_enter(self) -> None:
         """The call starts: say the fixed greeting. Not when started mid-call (tests start from a history)."""
@@ -119,7 +128,8 @@ class Voicemail(VoicemailCall):
         self.turns_at_note = len(transcript)
         self.pending = {"naam": naam.strip(), "telefoonnummer": number, "bericht": bericht, "dringend": dringend}
         # A reaction only right after the message: after "ja, klopt" to a read-back it hangs in the air
-        reaction = safe_reaction(reactie, self.lang) if ends_with(transcript, bericht, self.lang) else ""
+        just_told = ends_with(transcript, bericht, self.lang)
+        reaction = await safe_reaction(reactie, self.lang, self.reaction_check, REACTION_WAIT) if just_told else ""
         if reactie and not reaction:
             logger.info("reactie niet gezegd, bericht was niet de laatste beurt: {!r}", reactie)
         lines = [reaction, NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]

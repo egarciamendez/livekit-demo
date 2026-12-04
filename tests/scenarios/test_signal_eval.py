@@ -3,6 +3,8 @@ Each case runs against the real model; a failing case shows what the questions n
 
 import pytest
 
+from voicebot.locale.nl import NL
+from voicebot.text.safety import safe_reaction
 from voicemail.phrases import GREETING
 from voicemail.signals import caller_classifier, reaction_classifier, register_classifier
 
@@ -91,9 +93,11 @@ async def test_caller(context: str, text: str, closing: bool):
 
 @pytest.mark.parametrize(("text", "advice"), REACTION_CASES)
 async def test_reaction(text: str, advice: bool):
+    # The whole check: the list of no-gos, then the classifier
     classifier = reaction_classifier()
     assert classifier is not None
-    assert await classifier.get(text, within=30) == {"advice": advice}
+    spoken = await safe_reaction(text, NL, classifier, within=30)
+    assert spoken == ("" if advice else text)
 
 
 @pytest.mark.parametrize(("context", "text", "informal"), REGISTER_CASES)

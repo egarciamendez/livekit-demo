@@ -40,6 +40,8 @@ REGISTERS = {
             "- Je mag de voornaam van de beller af en toe noemen, niet in elke zin. Bij het voorlezen ter controle\n"
             "  en in note_message gebruik je de volledige naam zoals de beller hem gaf, met achternaam."
         ),
+        # Next to the caller's turn on every reply once informal (see Voicemail.code_note)
+        "note": 'Spreek de beller aan met "je" en "jij", niet met "u" of "uw".',
         "goodbye": "Dank je wel, je bericht is genoteerd. We bellen je zo snel mogelijk terug. Dag!",
         "ask_anything_else": "Wil je verder nog iets doorgeven?",
         "goodbye_silent": "Ik hoor je helaas niet meer. Bel gerust nog eens. Dag!",
@@ -54,6 +56,8 @@ REGISTERS = {
 NOTED_URGENT = "Ik zet erbij dat het dringend is."
 NOTED_URGENT_DONE = "Ik heb erbij gezet dat het dringend is."
 
+# The reaction to the message waits this long for "is this advice?"; no answer means no reaction (it is optional)
+REACTION_WAIT = 1.0
 # finish without a message waits this long for the answer to "is the caller saying goodbye?" (normally there
 # already: it is asked as soon as the caller's turn comes in)
 GOODBYE_WAIT = 2.0

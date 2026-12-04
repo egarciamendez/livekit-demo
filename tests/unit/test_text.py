@@ -1,9 +1,11 @@
 """Text handling: cleaning the caller's speech and the model's replies, message extraction, reaction filter."""
 
 from voicebot.locale.nl import NL
+from voicebot.signals import Classifier
 from voicebot.text.caller import clean_speech, ends_with, message_from
 from voicebot.text.replies import spoken_reply, without_fillers
 from voicebot.text.safety import safe_reaction
+from voicemail.signals import REACTION
 
 
 class TestEndsWith:
@@ -82,21 +84,36 @@ class TestSpokenReply:
         assert without_fillers("Hmm… uhm, goed.") == "goed."
 
 
+class AdviceWhen(Classifier):
+    """A fake advice check: advice for the texts given; `None` answers nothing (too slow)."""
+
+    def __init__(self, *advice: str, answers: bool = True) -> None:
+        super().__init__("a test", REACTION, model="fake")
+        self.advice, self.answers = advice, answers
+
+    async def _classify(self, text: str, context: str):
+        return {"advice": text in self.advice} if self.answers else None
+
+
 class TestSafeReaction:
-    def test_plain_reaction_is_kept(self):
-        assert safe_reaction("Dat klinkt ernstig.", NL) == "Dat klinkt ernstig."
+    async def test_plain_reaction_is_kept(self):
+        assert await safe_reaction("Dat klinkt ernstig.", NL, AdviceWhen()) == "Dat klinkt ernstig."
 
-    def test_question_is_dropped(self):
+    async def test_question_is_dropped(self):
         # Code asks "nog iets?" itself right after the reaction
-        assert safe_reaction("Dat klinkt goed. Is er nog iets?", NL) == "Dat klinkt goed."
+        assert await safe_reaction("Dat klinkt goed. Is er nog iets?", NL, AdviceWhen()) == "Dat klinkt goed."
 
-    def test_advice_is_never_spoken(self):
-        assert safe_reaction("Draai de hoofdkraan dicht.", NL) == ""
-        assert safe_reaction("U kunt beter 112 bellen.", NL) == ""
+    async def test_advice_found_by_the_check_is_never_spoken(self):
+        check = AdviceWhen("Draai de hoofdkraan dicht.")
+        assert await safe_reaction("Draai de hoofdkraan dicht.", NL, check) == ""
 
-    def test_callback_promise_is_never_spoken(self):
-        assert safe_reaction("We bellen u zo snel mogelijk terug.", NL) == ""
-        assert safe_reaction("Er wordt contact met u opgenomen.", NL) == ""
+    async def test_no_gos_are_never_spoken_whatever_the_check_says(self):
+        for text in ("U kunt beter 112 bellen.", "We bellen u zo snel mogelijk terug.", "Er komt vandaag nog iemand."):
+            assert await safe_reaction(text, NL, AdviceWhen()) == "", text
 
-    def test_too_long_is_dropped(self):
-        assert safe_reaction("Dat " * 30, NL) == ""
+    async def test_no_answer_or_no_check_means_no_reaction(self):
+        assert await safe_reaction("Dat klinkt ernstig.", NL, AdviceWhen(answers=False)) == ""
+        assert await safe_reaction("Dat klinkt ernstig.", NL, None) == ""
+
+    async def test_too_long_is_dropped(self):
+        assert await safe_reaction("Dat " * 30, NL, AdviceWhen()) == ""

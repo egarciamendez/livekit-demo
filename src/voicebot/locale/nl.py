@@ -18,12 +18,10 @@ NL = Locale(
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
     hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:ja|jawel|nou|oké|ok|okay|hoor)\b[,.!]?\s*)+", re.IGNORECASE),
+    # Absolute no-gos in a reaction, whatever the classifier says: a model judges the rest (voicemail.signals)
     advice=re.compile(
-        r"\b(?:u moet|moet u|u kunt|kunt u|u zou|zou u|probeer|zorg|draai|sluit|bel\b|belt u|doe\b|doet u|zet\b|zet u|"
-        r"ga |gaat u|raad|advies|"
-        r"tip|beter\b|112|we komen|wij komen|komt er|komen eraan|beloof|vandaag nog|meteen|direct|"
-        # Callback promises: only the fixed goodbye talks about calling back
-        r"teruggebeld|terugbel|bellen u|belt u terug|contact met u|contact op|zo snel mogelijk|zo spoedig)",
+        r"\b(?:112|bel|belt|bellen|terugbel\w*|teruggebeld|contact|u moet|moet u|u kunt|kunt u|"
+        r"komt er|er komt|komen eraan|we komen|wij komen|beloof\w*|vandaag nog|zo snel mogelijk|zo spoedig)\b",
         re.IGNORECASE,
     ),
     # Bracketed text is an ElevenLabs audio tag (delivery instruction, not read aloud); picked by ear on
