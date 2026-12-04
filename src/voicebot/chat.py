@@ -26,6 +26,24 @@ def last_exchange(chat_ctx: llm.ChatContext) -> tuple[str, str]:
     return "", " ".join(t for t in caller if t)
 
 
+def exchanges(chat_ctx: llm.ChatContext) -> list[tuple[str, str]]:
+    """Every (agent line, what the caller said after it) in the call, as last_exchange gives them turn by turn."""
+    found: list[tuple[str, str]] = []
+    agent, caller = "", []
+    for item in chat_ctx.items:
+        if not isinstance(item, llm.ChatMessage):
+            continue
+        if item.role == "assistant":
+            if caller:
+                found.append((agent, " ".join(caller)))
+            agent, caller = without_fillers(item.text_content or ""), []
+        elif item.role == "user" and (item.text_content or "").strip():
+            caller.append((item.text_content or "").strip())
+    if caller:
+        found.append((agent, " ".join(caller)))
+    return found
+
+
 def clean_history(chat_ctx: llm.ChatContext) -> llm.ChatContext:
     """A copy of the chat history without the filler sounds and audio tags in the agent's own lines.
 

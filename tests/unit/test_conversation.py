@@ -8,8 +8,9 @@ from livekit.agents.types import FlushSentinel
 from voicebot.chat import clean_history, last_exchange
 from voicebot.fillers import choose_filler, with_filler
 from voicebot.locale.nl import NL
-from voicebot.text.caller import informal_caller
+from voicebot.signals import Classifier
 from voicemail.agent import Voicemail
+from voicemail.signals import REGISTER
 
 
 def ctx(*items: tuple[str, str]) -> llm.ChatContext:
@@ -19,34 +20,38 @@ def ctx(*items: tuple[str, str]) -> llm.ChatContext:
     return chat
 
 
+class InformalWhen(Classifier):
+    """A fake "informal" classifier: informal for the texts given, answered without a model."""
+
+    def __init__(self, *informal: str) -> None:
+        super().__init__("a test", REGISTER, model="fake")
+        self.informal = informal
+
+    async def _classify(self, text: str, context: str):
+        return {"informal": text in self.informal}
+
+
 class TestRegister:
-    def test_full_name_stays_formal(self):
-        assert not informal_caller("Ja, Jan de Koning ben ik. Hallo.", first_turn=True, lang=NL)
-
-    def test_first_name_only_is_informal(self):
-        assert informal_caller("Ja, met, uh, Willem.", first_turn=True, lang=NL)
-
-    def test_first_name_only_counts_on_first_turn_only(self):
-        assert not informal_caller("Willem.", first_turn=False, lang=NL)
-
-    def test_je_to_the_agent_is_informal(self):
-        assert informal_caller("Kun je dat herhalen?", first_turn=False, lang=NL)
-        assert informal_caller("Ja hoor, doei.", first_turn=False, lang=NL)
-
-    def test_je_spreekt_met_is_informal(self):
-        # 4 Dec: stayed formal and said "mevrouw Dekker"
-        assert informal_caller("Ja, je spreekt met, uh, Truus Dekker .", first_turn=True, lang=NL)
-
-    def test_generic_je_is_not(self):
-        assert not informal_caller("Dan weet je het niet meer.", first_turn=False, lang=NL)
-
-    def test_agent_switches_once_and_for_all(self):
-        agent = Voicemail()
-        assert agent.phrase("ask_anything_else") == "Wilt u verder nog iets doorgeven?"
-        agent.follow_register(ctx(("user", "Met Willem.")))
+    async def test_switches_once_the_answer_is_in_and_stays(self):
+        signals = InformalWhen("Met Willem.")
+        agent = Voicemail(signals=(signals,))
+        chat = ctx(("assistant", "Met wie spreek ik?"), ("user", "Met Willem."))
+        agent.follow_register(chat)
+        assert agent.register == "u"  # never waits: not asked yet
+        signals.start("Met Willem.", "Met wie spreek ik?")
+        await asyncio.sleep(0)
+        agent.follow_register(chat)
         assert agent.register == "je"
         assert agent.phrase("ask_anything_else") == "Wil je verder nog iets doorgeven?"
         assert '"je"' in agent._current_instructions()
+
+    async def test_formal_caller_stays_formal(self):
+        signals = InformalWhen()
+        agent = Voicemail(signals=(signals,))
+        signals.start("Jan de Koning.", "Met wie spreek ik?")
+        await asyncio.sleep(0)
+        agent.follow_register(ctx(("assistant", "Met wie spreek ik?"), ("user", "Jan de Koning.")))
+        assert agent.phrase("ask_anything_else") == "Wilt u verder nog iets doorgeven?"
 
 
 class TestChooseFiller:

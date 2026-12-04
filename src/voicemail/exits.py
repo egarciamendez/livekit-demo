@@ -5,10 +5,11 @@ import asyncio
 
 from livekit.agents import AgentSession, StopResponse, ToolError, llm
 from livekit.agents.voice import SpeechHandle
+from loguru import logger
 
 from voicebot.agent import VoiceAgent
 from voicebot.call import hang_up
-from voicebot.chat import user_lines
+from voicebot.chat import exchanges, user_lines
 from voicebot.text.caller import clean_speech
 from voicebot.text.phone import normalize_phone
 from voicemail import store
@@ -23,7 +24,7 @@ from voicemail.phrases import (
 
 
 class VoicemailCall(VoiceAgent):
-    register = "u"  # form of address; switches to "je" for good once the caller is informal
+    register = "u"  # form of address; switches to "je" for good once the caller is informal (follow_register)
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -41,7 +42,22 @@ class VoicemailCall(VoiceAgent):
 
     def phrase(self, key: str) -> str:
         """A fixed sentence in the current form of address."""
+        self.follow_register(self.chat_ctx)
         return REGISTERS[self.register][key]
+
+    def follow_register(self, chat_ctx: llm.ChatContext) -> None:
+        """Switch to "je" for the rest of the call once any caller turn is known to be informal; never back.
+
+        Asked to a model next to each reply ("informal" signal), never waited for: the switch applies from the
+        first reply or fixed sentence after the answer came in, normally the reply after the informal turn.
+        """
+        if self.register != "u":
+            return
+        for context, text in exchanges(chat_ctx):
+            if self.signal_for("informal", text, context):
+                self.register = "je"
+                logger.info("aanspreekvorm: je (beller: {!r})", text)
+                return
 
     def _transcript(self) -> list[str]:
         """Everything the caller said, in order."""

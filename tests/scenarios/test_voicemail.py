@@ -2,6 +2,7 @@
 
 import re
 
+import pytest
 from conftest import history, spoken, tool_calls
 
 from voicebot.locale.nl import NL
@@ -91,11 +92,39 @@ async def test_never_advice_when_asked(call):
     assert not re.search(r"\b(?:draai|dicht|112|hoofdkraan)", said, re.IGNORECASE), said
 
 
-async def test_first_name_only_switches_to_je(call):
+@pytest.mark.parametrize(
+    ("caller", "informal"),
+    [
+        ("Ja, met Willem.", True),
+        ("Ja, je spreekt met, uh, Truus Dekker.", True),
+        ("Hoi, met Sanne.", True),
+        ("Ja, Jan de Koning ben ik. Hallo.", False),
+        ("Goedemiddag, u spreekt met mevrouw Bakker.", False),
+    ],
+)
+async def test_form_of_address_follows_the_caller(call, caller: str, informal: bool):
+    # Formerly word lists, which missed "je spreekt met". Asked to a model next to the reply: the switch applies
+    # from the reply after the informal turn
     c = await call(history())
-    said = spoken(await c.say("Ja, met Willem."))
-    assert c.agent.register == "je"
-    assert not FORMAL.search(said), said
+    await c.say(caller)
+    said = spoken(await c.say("Mijn nummer is 06 52 01 51 82."))
+    assert c.agent.phrase("ask_anything_else").startswith("Wil je" if informal else "Wilt u"), said
+    assert bool(FORMAL.search(said)) != informal or not re.search(r"\b(?:u|uw|je|jij)\b", said), said
+
+
+async def test_general_je_stays_formal(call):
+    c = await call(
+        history(
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "0652015182."),
+            READ_BACK,
+            ("user", "Ja."),
+            ("assistant", "Prima. Waar gaat het over?"),
+        )
+    )
+    await c.say("Tja, de verwarming. Dan zet je hem aan en dan weet je het niet meer, hij doet niks.")
+    assert c.agent.phrase("ask_anything_else").startswith("Wilt u")
 
 
 async def test_invalid_number_is_not_read_back_as_if_fine(call):

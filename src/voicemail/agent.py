@@ -9,7 +9,7 @@ from loguru import logger
 from voicebot.chat import user_lines
 from voicebot.locale.nl import NL
 from voicebot.signals import Classifier
-from voicebot.text.caller import clean_speech, ends_with, informal_caller, message_from
+from voicebot.text.caller import clean_speech, ends_with, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
 from voicebot.text.safety import safe_reaction
 from voicemail.exits import VoicemailCall
@@ -19,21 +19,23 @@ from voicemail.phrases import (
     NOTED_URGENT_DONE,
     REGISTERS,
 )
-from voicemail.signals import caller_classifier
+from voicemail.signals import caller_classifier, register_classifier
 
 INSTRUCTIONS = (Path(__file__).parent / "prompts" / "nl.md").read_text(encoding="utf-8").strip()
 
 
 class Voicemail(VoicemailCall):
-    def __init__(self, chat_ctx: llm.ChatContext | None = None, signals: Classifier | None = None) -> None:
-        """`chat_ctx` starts the agent mid-call (tests); a real call starts empty. `signals` answers questions about
-        the caller's turns (default: the model from the environment)."""
+    def __init__(
+        self, chat_ctx: llm.ChatContext | None = None, signals: tuple[Classifier | None, ...] | None = None
+    ) -> None:
+        """`chat_ctx` starts the agent mid-call (tests); a real call starts empty. `signals` answer questions about
+        the caller's turns (default: goodbye and form of address, on the models from the environment)."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
         super().__init__(
             instructions=self._current_instructions(),
             lang=NL,
             chat_ctx=chat_ctx,
-            signals=signals or caller_classifier(),
+            signals=(caller_classifier(), register_classifier()) if signals is None else signals,
         )
 
     def _current_instructions(self) -> str:
@@ -46,21 +48,6 @@ class Voicemail(VoicemailCall):
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         lines = user_lines(chat_ctx)
         return number_note(lines[-1], self.lang) if lines else ""
-
-    def follow_register(self, chat_ctx: llm.ChatContext) -> None:
-        """Switch to "je" for the rest of the call once the caller has been informal; never back.
-
-        Decided from the conversation itself, right before each LLM call. LiveKit may start generating a reply
-        before on_user_turn_completed runs (preemptive generation), so a hook would switch too late for the reply
-        to the very turn that was informal.
-        """
-        if self.register != "u":
-            return
-        for i, text in enumerate(user_lines(chat_ctx)):
-            if informal_caller(text, first_turn=i == 0, lang=self.lang):
-                self.register = "je"
-                logger.info("aanspreekvorm: je (beller: {!r})", text)
-                return
 
     async def on_enter(self) -> None:
         """The call starts: say the fixed greeting. Not when started mid-call (tests start from a history)."""

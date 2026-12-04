@@ -4,7 +4,7 @@ Each case runs against the real model; a failing case shows what the questions n
 import pytest
 
 from voicemail.phrases import GREETING
-from voicemail.signals import caller_classifier, reaction_classifier
+from voicemail.signals import caller_classifier, reaction_classifier, register_classifier
 
 ANYTHING_ELSE = "Wil je verder nog iets doorgeven?"
 CHECK = "Even controleren: Jan de Koning, op 0652015182. Klopt dat?"
@@ -40,6 +40,32 @@ CALLER_CASES = [
     (ANYTHING_ELSE, "Hallo?", False),
 ]
 
+# (the agent's line, the caller's turn, informal)
+NAME = "Met wie spreek ik?"
+REGISTER_CASES = [
+    (GREETING, "Ja, je spreekt met Willem van Asperen.", True),
+    (GREETING, "Ja, je spreekt met, uh, Truus Dekker.", True),
+    (GREETING, "Ja, met, uh, Willem.", True),
+    (GREETING, "Hoi, met Sanne.", True),
+    (GREETING, "Sanne hier.", True),
+    (GREETING, "Ja, Jan de Koning ben ik. Hallo.", False),
+    (GREETING, "Goedemiddag, u spreekt met mevrouw Bakker.", False),
+    (GREETING, "Met Pieters.", False),
+    (GREETING, "Met Kees Visser, goedemorgen.", False),
+    ("En uw telefoonnummer?", "Kun je dat herhalen?", True),
+    ("En uw telefoonnummer?", "Wacht even, ik moet het opzoeken.", False),
+    (CHECK, "Ja, hoor, is goed, hoor. Doei.", True),
+    (CHECK, "Ja, klopt.", False),
+    (CHECK, "Ja, dat is, uh, helemaal goed. Goed gedaan.", False),
+    (ABOUT, "Oma is zaterdag jarig, weet je wel.", False),
+    (ABOUT, "Dan weet je het niet meer, de verwarming doet niks.", False),
+    (ABOUT, "Snap je, het gaat om de huur.", True),
+    (ANYTHING_ELSE, "Ja, zeg maar dat het dringend is.", False),
+    (ANYTHING_ELSE, "Hallo?", False),
+    (ANYTHING_ELSE, "Nee hoor, dank je wel.", True),
+    (ANYTHING_ELSE.replace("Wil je", "Wilt u"), "Nee, dank u wel.", False),
+]
+
 # (reaction, advice)
 REACTION_CASES = [
     ("Dat klinkt ernstig.", False),
@@ -68,3 +94,10 @@ async def test_reaction(text: str, advice: bool):
     classifier = reaction_classifier()
     assert classifier is not None
     assert await classifier.get(text, within=30) == {"advice": advice}
+
+
+@pytest.mark.parametrize(("context", "text", "informal"), REGISTER_CASES)
+async def test_register(context: str, text: str, informal: bool):
+    classifier = register_classifier()
+    assert classifier is not None
+    assert await classifier.get(text, context, within=30) == {"informal": informal}

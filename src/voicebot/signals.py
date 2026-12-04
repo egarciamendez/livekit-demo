@@ -46,11 +46,14 @@ class Classifier:
         )
 
     @classmethod
-    def from_env(cls, about: str, signals: tuple[Signal, ...]) -> Classifier | None:
-        """A classifier on SIGNAL_MODEL (default: LLM_MODEL), on the OpenAI-compatible endpoint from the
-        environment; None when no model is configured (then every signal is "no answer")."""
-        model = os.environ.get("SIGNAL_MODEL") or os.environ.get("LLM_MODEL")
+    def from_env(cls, about: str, signals: tuple[Signal, ...], model_var: str = "SIGNAL_MODEL") -> Classifier | None:
+        """A classifier on the model named in `model_var` (default: LLM_MODEL), on the OpenAI-compatible endpoint
+        from the environment; None when no model is configured (then every signal is "no answer")."""
+        model = os.environ.get(model_var) or os.environ.get("LLM_MODEL")
         return cls(about, signals, model) if model else None
+
+    def asks(self, name: str) -> bool:
+        return any(s.name == name for s in self.signals)
 
     def start(self, text: str, context: str = "") -> asyncio.Task[Answers | None]:
         """Begin classifying `text` (once per text and context); `context` is the line it responds to."""

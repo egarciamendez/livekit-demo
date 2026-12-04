@@ -18,19 +18,6 @@ NL = Locale(
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
     hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:ja|jawel|nou|oké|ok|okay|hoor)\b[,.!]?\s*)+", re.IGNORECASE),
-    # The caller addressing the agent informally: "jij", "dank je", "heb je …", "hoi", "doei". Not "weet je": that
-    # is usually the generic "je" ("dan weet je het niet meer"), not said to the agent.
-    informal_address=re.compile(
-        r"\b(?:jij|jou|jouw|joh|hoi|doei|dank je|je spreekt met|"
-        r"(?:heb|hebt|kun|kan|wil|zou|hoor|snap|begrijp|spreek|zei|bedoel|ben) je)\b",
-        re.IGNORECASE,
-    ),
-    # Words around a name in an introduction: "Ja, met, uh, Jan." / "Hallo, u spreekt met Jan"
-    intro_words=re.compile(
-        r"\b(?:ja|nee|hallo|hoi|hey|goedemorgen|goedemiddag|goedenavond|dag|met|u|je|spreekt|dit|is|ik|ben|"
-        r"uh+m*|uhm+|eh+m*)\b",
-        re.IGNORECASE,
-    ),
     advice=re.compile(
         r"\b(?:u moet|moet u|u kunt|kunt u|u zou|zou u|probeer|zorg|draai|sluit|bel\b|belt u|doe\b|doet u|zet\b|zet u|"
         r"ga |gaat u|raad|advies|"

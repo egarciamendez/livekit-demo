@@ -1,20 +1,8 @@
-"""The caller's words: cleaning speech, cues in it (informal address), finding the message."""
+"""The caller's words: cleaning speech, finding the message."""
 
 import re
 
 from voicebot.locale import Locale
-
-
-def informal_caller(text: str, first_turn: bool, lang: Locale) -> bool:
-    """Whether a caller turn shows an informal caller: "je" to the agent, or (first turn) only a first name."""
-    if lang.informal_address is None:
-        return False
-    if lang.informal_address.search(text):
-        return True
-    if first_turn:
-        words = re.findall(r"[^\W\d_]+", lang.intro_words.sub(" ", text))
-        return len(words) == 1 and words[0][:1].isupper()
-    return False
 
 
 def clean_speech(text: str, lang: Locale) -> str:

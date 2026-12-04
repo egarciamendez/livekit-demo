@@ -11,7 +11,8 @@ GREETING = (
 MAX_USER_TURNS = 14
 
 # Forms of address. The call starts formal ("u") and switches to "je" for good once the caller is informal: says
-# "je"/"jij" to the agent, or gives only a first name. Prompt and every fixed sentence follow the switch.
+# "je"/"jij" to the agent, or gives only a first name (asked to a model: voicemail.signals.REGISTER). Prompt and
+# every fixed sentence follow the switch.
 REGISTERS = {
     "u": {
         "aanspreekvorm": (

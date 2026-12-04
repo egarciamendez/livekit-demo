@@ -30,12 +30,13 @@ class VoiceAgent(Agent):
         instructions: str,
         lang: Locale,
         chat_ctx: llm.ChatContext | None = None,
-        signals: Classifier | None = None,
+        signals: tuple[Classifier | None, ...] = (),
         **kwargs,
     ) -> None:
-        """`signals` answers questions about each caller turn; a "closing" answer keeps fillers off a goodbye."""
+        """`signals` answer questions about each caller turn (None: not configured); a "closing" answer keeps
+        fillers off a goodbye."""
         super().__init__(instructions=instructions, chat_ctx=chat_ctx, **kwargs)
-        self.signals = signals
+        self.signals = tuple(c for c in signals if c is not None)
         self.base_instructions = instructions
         self.lang = lang  # the caller's language: words the code listens for, filler sounds, digit words
         self.filler_turn = -10  # the caller turn whose reply last got a filler sound
@@ -59,21 +60,27 @@ class VoiceAgent(Agent):
     def caller_signal(self, name: str, chat_ctx: llm.ChatContext | None = None) -> bool | None:
         """The answer to question `name` about the caller's newest words, if it is already there; None otherwise.
         `chat_ctx`: the conversation to look at (default: the agent's own)."""
-        if self.signals is None:
-            return None
         context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
-        answers = self.signals.peek(text, context) if text else None
-        return None if answers is None else answers.get(name)
+        return self.signal_for(name, text, context)
+
+    def signal_for(self, name: str, text: str, context: str) -> bool | None:
+        """The answer to question `name` about `text` (said after `context`), if it is already there."""
+        for classifier in self.signals:
+            if classifier.asks(name) and text:
+                answers = classifier.peek(text, context)
+                return None if answers is None else answers.get(name)
+        return None
 
     async def wait_caller_signal(
         self, name: str, within: float, chat_ctx: llm.ChatContext | None = None
     ) -> bool | None:
         """Like caller_signal, waiting at most `within` seconds for the answer."""
-        if self.signals is None:
-            return None
         context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
-        answers = await self.signals.get(text, context, within) if text else None
-        return None if answers is None else answers.get(name)
+        for classifier in self.signals:
+            if classifier.asks(name) and text:
+                answers = await classifier.get(text, context, within)
+                return None if answers is None else answers.get(name)
+        return None
 
     async def llm_node(
         self, chat_ctx: llm.ChatContext, tools: list[llm.Tool], model_settings: ModelSettings
@@ -83,10 +90,10 @@ class VoiceAgent(Agent):
         turn = sum(1 for item in chat_ctx.items if isinstance(item, llm.ChatMessage) and item.role == "user")
         # The caller's newest words are classified next to the reply; a filler, chosen only when it is due, can use
         # the answer. The question is started here: a preemptive reply comes before on_user_turn_completed.
-        if self.signals is not None:
-            context, text = last_exchange(chat_ctx)
-            if text:
-                self.signals.start(text, context)
+        context, text = last_exchange(chat_ctx)
+        if text:
+            for classifier in self.signals:
+                classifier.start(text, context)
 
         def filler() -> str | None:
             if self.filler_turn == turn - 1:
