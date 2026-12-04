@@ -1,49 +1,32 @@
-"""The voicemail agent: state of the call, the three tools, and code's exits (silence, turn cap)."""
+"""The voicemail agent: the conversation (prompt, form of address, greeting) and its three tools. The call's state
+and the exits code owns are in exits.py."""
 
-import asyncio
 from pathlib import Path
 
-from livekit.agents import AgentSession, RunContext, StopResponse, ToolError, function_tool, llm
-from livekit.agents.voice import SpeechHandle
+from livekit.agents import RunContext, ToolError, function_tool, llm
 from loguru import logger
 
-from voicebot.agent import VoiceAgent
-from voicebot.call import hang_up
 from voicebot.chat import user_lines
 from voicebot.locale.nl import NL
-from voicebot.text.caller import clean_speech, informal_caller, is_closing, message_from
+from voicebot.text.caller import clean_speech, informal_caller, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
 from voicebot.text.safety import safe_reaction
-from voicemail import store
+from voicemail.exits import VoicemailCall
 from voicemail.phrases import (
     GREETING,
-    MAX_SILENCE_NUDGES,
-    MAX_USER_TURNS,
     NOTED_URGENT,
     NOTED_URGENT_DONE,
     REGISTERS,
-    SILENCE_NUDGE,
 )
 
 INSTRUCTIONS = (Path(__file__).parent / "prompts" / "nl.md").read_text(encoding="utf-8").strip()
 
 
-class Voicemail(VoiceAgent):
+class Voicemail(VoicemailCall):
     def __init__(self, chat_ctx: llm.ChatContext | None = None) -> None:
         """`chat_ctx` starts the agent mid-call (tests); a real call starts empty."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
         super().__init__(instructions=self._current_instructions(), lang=NL, chat_ctx=chat_ctx)
-        self.user_turns = 0
-        self.finished = False
-        # The noted message, held until finish; saved on shutdown too, so a caller hanging up after
-        # "nog iets?" doesn't lose it
-        self.pending: dict[str, object] | None = None
-        # The spoken reaction + "nog iets?"; finish only counts an answer once the caller has heard it
-        self.closing_question: SpeechHandle | None = None
-        # How many caller turns there were at note_message; any addition is taken from the caller's own words after
-        # that point
-        self.turns_at_note = 0
-        self.silence_nudges = 0  # times asked "bent u er nog?" since the caller last spoke
 
     def _current_instructions(self) -> str:
         return INSTRUCTIONS.replace("{aanspreekvorm}", REGISTERS[self.register]["aanspreekvorm"])
@@ -55,10 +38,6 @@ class Voicemail(VoiceAgent):
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         lines = user_lines(chat_ctx)
         return number_note(lines[-1], self.lang) if lines else ""
-
-    def phrase(self, key: str) -> str:
-        """A fixed sentence in the current form of address."""
-        return REGISTERS[self.register][key]
 
     def follow_register(self, chat_ctx: llm.ChatContext) -> None:
         """Switch to "je" for the rest of the call once the caller has been informal; never back.
@@ -80,45 +59,6 @@ class Voicemail(VoiceAgent):
         said = [i for i in self.chat_ctx.items if isinstance(i, llm.ChatMessage) and i.role in ("user", "assistant")]
         if not said:
             self.session.say(GREETING, allow_interruptions=False)
-
-    async def on_silence(self) -> None:
-        """The caller has said nothing for user_away_timeout seconds."""
-        if self.finished:
-            return
-        if self.pending is not None:
-            # Message noted and "nog iets?" asked: silence means done
-            await self.finish_call(self.session)
-        elif self.silence_nudges < MAX_SILENCE_NUDGES:
-            self.silence_nudges += 1
-            self.session.generate_reply(instructions=SILENCE_NUDGE)
-            self.session.reset_away_timer()  # back to "listening", so the next silence counts again
-        else:
-            self.finished = True
-            self._write({"onvolledig": True, "reden": "beller zei niets meer"})
-            await hang_up(self.session, self.phrase("goodbye_silent"))
-
-    async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
-        if self.finished:
-            raise StopResponse()
-        self.user_turns += 1
-        self.silence_nudges = 0
-        if self.user_turns > MAX_USER_TURNS:
-            # The LLM is looping: end the call from code, keeping the transcript
-            if self.pending is not None:
-                # The message is already noted; just wrap up normally
-                asyncio.create_task(self.finish_call(self.session))
-                raise StopResponse()
-            self.finished = True
-            self._write({"onvolledig": True, "reden": "maximaal aantal beurten bereikt"})
-            asyncio.create_task(hang_up(self.session, self.phrase("goodbye_unclear")))
-            raise StopResponse()
-
-    def _transcript(self) -> list[str]:
-        """Everything the caller said, in order."""
-        return [line for line in user_lines(self.chat_ctx) if line]
-
-    def _write(self, fields: dict[str, object]) -> None:
-        store.append(fields, self._transcript())
 
     def _read_back_at(self, number: str) -> int | None:
         """How many caller turns came before the agent's last line that contained `number`, or None if the agent
@@ -229,42 +169,6 @@ class Voicemail(VoiceAgent):
             acknowledgement = NOTED_URGENT_DONE + " "
         await self.finish_call(ctx.session, aanvulling, acknowledgement)
 
-    async def finish_without_message(self, session: AgentSession, naam: str, telefoonnummer: str) -> None:
-        """The caller says goodbye before leaving a message ("ja klopt, doei"): save a callback request and hang up
-        straight away. A ToolError here would cost an extra, sometimes slow, LLM round while the caller waits."""
-        transcript = self._transcript()
-        if not transcript or not is_closing(transcript[-1], self.lang):
-            # Not a goodbye: the model jumped ahead, the caller still has to tell what it is about
-            raise ToolError("Er is nog geen bericht genoteerd. Vraag waar het over gaat en roep note_message aan.")
-        self.finished = True
-        self._write(
-            {
-                "onvolledig": True,
-                "reden": "beller nam afscheid zonder bericht (terugbelverzoek)",
-                "naam": naam.strip(),
-                "telefoonnummer": normalize_phone(telefoonnummer),
-                "bericht": "",
-            }
-        )
-        await hang_up(session, self.phrase("goodbye"))
-
-    async def finish_call(self, session: AgentSession, aanvulling: str = "", acknowledgement: str = "") -> None:
-        """Save the pending message and hang up; also used by code when the caller stays silent."""
-        if self.finished:
-            return
-        self.finished = True
-        self.save_pending(aanvulling)
-        await hang_up(session, acknowledgement + self.phrase("goodbye"))
-
-    def save_pending(self, aanvulling: str = "") -> None:
-        """Write the noted message once; safe to call again (finish, silence, shutdown)."""
-        if self.pending is None:
-            return
-        record, self.pending = self.pending, None
-        if aanvulling.strip():
-            record["aanvulling"] = aanvulling.strip()
-        self._write(record)
-
     @function_tool()
     async def give_up(self, ctx: RunContext, naam: str = "", telefoonnummer: str = "", bericht: str = "") -> None:
         """Beëindig het gesprek als de beller na herhaalde pogingen niet te verstaan is.
@@ -275,14 +179,10 @@ class Voicemail(VoiceAgent):
             # A complete message is already noted; keep it rather than a partial one
             await self.finish_call(ctx.session)
             return
-        self.finished = True
-        self._write(
-            {
-                "onvolledig": True,
-                "reden": "beller niet te verstaan",
-                "naam": naam.strip(),
-                "telefoonnummer": normalize_phone(telefoonnummer),
-                "bericht": bericht.strip(),
-            }
-        )
-        await hang_up(ctx.session, self.phrase("goodbye_unclear"))
+        fields = {
+            "reden": "beller niet te verstaan",
+            "naam": naam.strip(),
+            "telefoonnummer": normalize_phone(telefoonnummer),
+            "bericht": bericht.strip(),
+        }
+        await self.end_incomplete(ctx.session, fields, "goodbye_unclear")

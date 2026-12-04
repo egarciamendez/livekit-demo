@@ -1,0 +1,111 @@
+"""The voicemail call's state and every way it ends that code owns: silence, the turn cap, a goodbye without a
+message, saving a noted message. The conversation and the tools are in agent.py."""
+
+import asyncio
+
+from livekit.agents import AgentSession, StopResponse, ToolError, llm
+from livekit.agents.voice import SpeechHandle
+
+from voicebot.agent import VoiceAgent
+from voicebot.call import hang_up
+from voicebot.chat import user_lines
+from voicebot.text.caller import is_closing
+from voicebot.text.phone import normalize_phone
+from voicemail import store
+from voicemail.phrases import MAX_SILENCE_NUDGES, MAX_USER_TURNS, REGISTERS, SILENCE_NUDGE
+
+
+class VoicemailCall(VoiceAgent):
+    register = "u"  # form of address; switches to "je" for good once the caller is informal
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.user_turns = 0
+        self.finished = False
+        # The noted message, held until finish; saved on shutdown too, so a caller hanging up after
+        # "nog iets?" doesn't lose it
+        self.pending: dict[str, object] | None = None
+        # The spoken reaction + "nog iets?"; finish only counts an answer once the caller has heard it
+        self.closing_question: SpeechHandle | None = None
+        # How many caller turns there were at note_message; any addition is taken from the caller's own words after
+        # that point
+        self.turns_at_note = 0
+        self.silence_nudges = 0  # times asked "bent u er nog?" since the caller last spoke
+
+    def phrase(self, key: str) -> str:
+        """A fixed sentence in the current form of address."""
+        return REGISTERS[self.register][key]
+
+    def _transcript(self) -> list[str]:
+        """Everything the caller said, in order."""
+        return [line for line in user_lines(self.chat_ctx) if line]
+
+    def _write(self, fields: dict[str, object]) -> None:
+        store.append(fields, self._transcript())
+
+    async def end_incomplete(self, session: AgentSession, fields: dict[str, object], goodbye: str) -> None:
+        """End a call without a complete message: save what is known (plus the transcript) and say `goodbye`."""
+        self.finished = True
+        self._write({"onvolledig": True, **fields})
+        await hang_up(session, self.phrase(goodbye))
+
+    async def on_silence(self) -> None:
+        """The caller has said nothing for user_away_timeout seconds."""
+        if self.finished:
+            return
+        if self.pending is not None:
+            # Message noted and "nog iets?" asked: silence means done
+            await self.finish_call(self.session)
+        elif self.silence_nudges < MAX_SILENCE_NUDGES:
+            self.silence_nudges += 1
+            self.session.generate_reply(instructions=SILENCE_NUDGE)
+            self.session.reset_away_timer()  # back to "listening", so the next silence counts again
+        else:
+            await self.end_incomplete(self.session, {"reden": "beller zei niets meer"}, "goodbye_silent")
+
+    async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        if self.finished:
+            raise StopResponse()
+        self.user_turns += 1
+        self.silence_nudges = 0
+        if self.user_turns > MAX_USER_TURNS:
+            # The LLM is looping: end the call from code, keeping the transcript
+            if self.pending is not None:
+                # The message is already noted; just wrap up normally
+                asyncio.create_task(self.finish_call(self.session))
+            else:
+                reason = {"reden": "maximaal aantal beurten bereikt"}
+                asyncio.create_task(self.end_incomplete(self.session, reason, "goodbye_unclear"))
+            raise StopResponse()
+
+    async def finish_without_message(self, session: AgentSession, naam: str, telefoonnummer: str) -> None:
+        """The caller says goodbye before leaving a message ("ja klopt, doei"): save a callback request and hang up
+        straight away. A ToolError here would cost an extra, sometimes slow, LLM round while the caller waits."""
+        transcript = self._transcript()
+        if not transcript or not is_closing(transcript[-1], self.lang):
+            # Not a goodbye: the model jumped ahead, the caller still has to tell what it is about
+            raise ToolError("Er is nog geen bericht genoteerd. Vraag waar het over gaat en roep note_message aan.")
+        fields = {
+            "reden": "beller nam afscheid zonder bericht (terugbelverzoek)",
+            "naam": naam.strip(),
+            "telefoonnummer": normalize_phone(telefoonnummer),
+            "bericht": "",
+        }
+        await self.end_incomplete(session, fields, "goodbye")
+
+    async def finish_call(self, session: AgentSession, aanvulling: str = "", acknowledgement: str = "") -> None:
+        """Save the pending message and hang up; also used by code when the caller stays silent."""
+        if self.finished:
+            return
+        self.finished = True
+        self.save_pending(aanvulling)
+        await hang_up(session, acknowledgement + self.phrase("goodbye"))
+
+    def save_pending(self, aanvulling: str = "") -> None:
+        """Write the noted message once; safe to call again (finish, silence, shutdown)."""
+        if self.pending is None:
+            return
+        record, self.pending = self.pending, None
+        if aanvulling.strip():
+            record["aanvulling"] = aanvulling.strip()
+        self._write(record)
