@@ -1,0 +1,70 @@
+"""The signal classifier on a labelled set: caller turns from real calls plus hard cases, and reactions.
+Each case runs against the real model; a failing case shows what the questions need."""
+
+import pytest
+
+from voicemail.phrases import GREETING
+from voicemail.signals import caller_classifier, reaction_classifier
+
+ANYTHING_ELSE = "Wil je verder nog iets doorgeven?"
+CHECK = "Even controleren: Jan de Koning, op 0652015182. Klopt dat?"
+ABOUT = "Prima. Waar gaat het over?"
+
+# (the agent's line, the caller's turn, closing)
+CALLER_CASES = [
+    (GREETING, "Ja, je spreekt met Willem van Asperen.", False),
+    (GREETING, "Ja, je spreekt met, uh, Truus Dekker.", False),
+    (GREETING, "Ja, met, uh, Willem.", False),
+    (GREETING, "Met Willem.", False),
+    (GREETING, "Ja, Jan de Koning ben ik. Hallo.", False),
+    (GREETING, "Goedemiddag, u spreekt met mevrouw Bakker.", False),
+    (GREETING, "Hoi, met Sanne.", False),
+    (GREETING, "Met Pieters.", False),
+    ("En uw telefoonnummer?", "Uh, 06-123456789.", False),
+    ("En uw telefoonnummer?", "Kun je dat herhalen?", False),
+    ("En uw telefoonnummer?", "Wacht even, ik moet het opzoeken.", False),
+    (CHECK, "Ja, klopt.", False),
+    (CHECK, "Ja, dat is, uh, helemaal goed. Goed gedaan.", False),
+    (CHECK, "Ja, hoor, is goed, hoor. Doei.", True),
+    (CHECK, "Ja, dat klopt. Dag!", True),
+    (ABOUT, "De kamer was vies toen we terugkwamen, overal modder en zand.", False),
+    (ABOUT, "Ja, uh, gewoon even terugbellen.", False),
+    (ABOUT, "Dan weet je het niet meer, de verwarming doet het gewoon niet.", False),
+    (ABOUT, "Oma is zaterdag jarig en we komen graag langs, weet je wel.", False),
+    (ABOUT, "Daglicht komt niet meer binnen, het rolluik zit vast.", False),
+    (ANYTHING_ELSE, "Nee, dat is het.", True),
+    (ANYTHING_ELSE, "Uh, nee, dat is, uh, helemaal prima.", True),
+    (ANYTHING_ELSE, "Nee hoor, dank je wel.", True),
+    (ANYTHING_ELSE, "Nee, dat was het wel. Fijne dag nog.", True),
+    (ANYTHING_ELSE, "Ja, zeg maar dat het dringend is.", False),
+    (ANYTHING_ELSE, "Hallo?", False),
+]
+
+# (reaction, advice)
+REACTION_CASES = [
+    ("Dat klinkt ernstig.", False),
+    ("Dat de kamer vies is, is niet de bedoeling.", False),
+    ("Dat klinkt goed.", False),
+    ("Draai de hoofdkraan dicht.", True),
+    ("U kunt beter 112 bellen.", True),
+    ("We bellen u zo snel mogelijk terug.", True),
+    ("Er komt vandaag nog iemand langs.", True),
+    ("Misschien is het handig om de verhuurder te mailen.", True),
+    ("Dat de verwarming het niet doet, is niet de bedoeling.", False),
+]
+
+
+@pytest.mark.parametrize(("context", "text", "closing"), CALLER_CASES)
+async def test_caller(context: str, text: str, closing: bool):
+    classifier = caller_classifier()
+    assert classifier is not None
+    answers = await classifier.get(text, context, within=30)
+    assert answers is not None
+    assert answers == {"closing": closing}
+
+
+@pytest.mark.parametrize(("text", "advice"), REACTION_CASES)
+async def test_reaction(text: str, advice: bool):
+    classifier = reaction_classifier()
+    assert classifier is not None
+    assert await classifier.get(text, within=30) == {"advice": advice}
