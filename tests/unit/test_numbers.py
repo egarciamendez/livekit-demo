@@ -1,9 +1,7 @@
 """Phone numbers: validation, recognising them in speech, reading them aloud, counting digits for the model."""
 
-from livekit.agents import llm
-
-from agent import contains_number, digit_note, normalize_phone, phone_problem, spoken_digits
-from spoken import speakable, speakable_stream
+from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem, spoken_digits
+from voicebot.text.speakable import speakable, speakable_stream
 
 
 class TestValidation:
@@ -57,28 +55,21 @@ class TestReadingAloud:
         assert out == "Op nul zes, vijf twee, nul één, vijf één, acht twee. Klopt dat?"
 
 
-class TestDigitNote:
-    @staticmethod
-    def ctx(*user_lines: str) -> llm.ChatContext:
-        ctx = llm.ChatContext()
-        for line in user_lines:
-            ctx.add_message(role="user", content=line)
-        return ctx
-
+class TestNumberNote:
     def test_valid_number_gets_the_read_back_to_say(self):
-        note = digit_note(self.ctx("Jan.", "06 52 01 51 82"))
+        note = number_note("06 52 01 51 82")
         assert "0652015182 is een geldig nummer" in note and "Even controleren: <naam>, op 0652015182" in note
 
     def test_counts_digit_words_but_not_the_article_een(self):
-        assert "0652015182 is een geldig" in digit_note(self.ctx("Nul zes, 52 01 51 82."))
-        assert "0652015182 is een geldig" in digit_note(self.ctx("Het is een mobiel: 06 52 01 51 82"))
+        assert "0652015182 is een geldig" in number_note("Nul zes, 52 01 51 82.")
+        assert "0652015182 is een geldig" in number_note("Het is een mobiel: 06 52 01 51 82")
 
     def test_country_code_keeps_its_plus(self):
-        assert "+31652015182 is een geldig" in digit_note(self.ctx("+31 6 52 01 51 82"))
+        assert "+31652015182 is een geldig" in number_note("+31 6 52 01 51 82")
 
     def test_invalid_number_gets_the_count(self):
-        assert "precies 9 cijfers: 065201518" in digit_note(self.ctx("06 52 01 51 8"))
+        assert "precies 9 cijfers: 065201518" in number_note("06 52 01 51 8")
 
     def test_nothing_without_digits(self):
-        assert digit_note(self.ctx("Ik heb een vraag.")) == ""
-        assert digit_note(llm.ChatContext()) == ""
+        assert number_note("Ik heb een vraag.") == ""
+        assert number_note("") == ""

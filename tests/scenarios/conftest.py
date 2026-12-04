@@ -16,7 +16,8 @@ from livekit.agents import AgentSession, llm
 from livekit.agents.voice.run_result import RunResult
 from livekit.plugins import openai
 
-import agent as voicemail
+from voicemail import store
+from voicemail.agent import Voicemail
 
 ENV_FILE = Path(__file__).parents[2] / ".env.local"
 GREETING = (
@@ -69,7 +70,7 @@ def history(*lines: tuple[str, str]) -> llm.ChatContext:
 @dataclass
 class Call:
     session: AgentSession
-    agent: voicemail.Voicemail
+    agent: Voicemail
     messages: Path
 
     async def say(self, text: str) -> RunResult:
@@ -98,13 +99,13 @@ def tool_calls(result: RunResult) -> list[str]:
 async def call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator:
     """Start a text-only call from a given history; saved messages go to a temp file."""
     messages = tmp_path / "messages.jsonl"
-    monkeypatch.setattr(voicemail, "MESSAGES", messages)
+    monkeypatch.setattr(store, "MESSAGES", messages)
     sessions: list[AgentSession] = []
 
     async def start(chat_ctx: llm.ChatContext) -> Call:
         session = AgentSession(llm=openai.LLM(model=os.environ["LLM_MODEL"], temperature=0.3))
         sessions.append(session)
-        agent = voicemail.Voicemail(chat_ctx=chat_ctx)
+        agent = Voicemail(chat_ctx=chat_ctx)
         await session.start(agent)
         return Call(session, agent, messages)
 

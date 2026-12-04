@@ -9,7 +9,7 @@ MAX_LINES = 300
 ROOT = Path(__file__).parents[1]
 MODULES = sorted((ROOT / "src").rglob("*.py")) + sorted((ROOT / "tests").rglob("*.py"))
 # Modules still over the limit, to be split; this list may only shrink
-KNOWN_OVER: set[str] = {"src/agent.py"}
+KNOWN_OVER: set[str] = set()
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: str(p.relative_to(ROOT)))

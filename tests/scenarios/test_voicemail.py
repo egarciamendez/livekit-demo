@@ -4,7 +4,8 @@ import re
 
 from conftest import history, spoken, tool_calls
 
-from agent import ADVICE_PATTERN, contains_number
+from voicebot.text.phone import contains_number
+from voicebot.text.safety import ADVICE_PATTERN
 
 NAME_ASKED = ("user", "Ja, Jan de Koning ben ik.")
 NUMBER_ASKED = ("assistant", "En uw telefoonnummer?")

@@ -823,7 +823,7 @@ wheels = [
 [[package]]
 name = "livekit-hello-world"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "livekit-agents", extra = ["deepgram", "elevenlabs", "openai", "silero", "turn-detector"] },
     { name = "livekit-api" },

@@ -1,12 +1,8 @@
 """Text handling: cleaning the caller's speech and the model's replies, message extraction, reaction filter."""
 
-from agent import (
-    clean_speech,
-    message_from,
-    safe_reaction,
-    spoken_reply,
-    without_fillers,
-)
+from voicebot.text.caller import clean_speech, message_from
+from voicebot.text.replies import spoken_reply, without_fillers
+from voicebot.text.safety import safe_reaction
 
 
 class TestCleanSpeech:

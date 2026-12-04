@@ -1,0 +1,47 @@
+"""Fixed sentences the voicemail speaks itself, per form of address, and the limits on a call."""
+
+# Safety net: after this many caller turns without a saved message, code ends the call
+MAX_USER_TURNS = 14
+
+# Forms of address. The call starts formal ("u") and switches to "je" for good once the caller is informal: says
+# "je"/"jij" to the agent, or gives only a first name. Prompt and every fixed sentence follow the switch.
+REGISTERS = {
+    "u": {
+        "aanspreekvorm": (
+            '- Zeg "u" tegen de beller.\n'
+            '- Noem de naam van de beller niet in je antwoorden (dus niet "Fijn, Willem"): een voornaam past niet bij\n'
+            '  "u", en meneer of mevrouw kun je niet weten. Alleen bij het voorlezen ter controle noem je de naam.'
+        ),
+        "goodbye": "Dank u wel, uw bericht is genoteerd. We bellen u zo snel mogelijk terug. Tot ziens.",
+        "ask_anything_else": "Wilt u verder nog iets doorgeven?",
+        "goodbye_silent": "Ik hoor u helaas niet meer. Belt u gerust nog eens. Tot ziens.",
+        "goodbye_unclear": (
+            "Het lukt me helaas niet goed u te verstaan. Ik heb genoteerd wat ik kon verstaan. "
+            "Belt u gerust later nog eens. Tot ziens."
+        ),
+    },
+    "je": {
+        "aanspreekvorm": (
+            '- De beller praat informeel, dus zeg "je" en "jij" tegen de beller, nooit "u" (ook "dank je", niet\n'
+            '  "dank u").\n'
+            "- Je mag de voornaam van de beller af en toe noemen, niet in elke zin. Bij het voorlezen ter controle\n"
+            "  noem je de naam zoals de beller hem gaf."
+        ),
+        "goodbye": "Dank je wel, je bericht is genoteerd. We bellen je zo snel mogelijk terug. Dag!",
+        "ask_anything_else": "Wil je verder nog iets doorgeven?",
+        "goodbye_silent": "Ik hoor je helaas niet meer. Bel gerust nog eens. Dag!",
+        "goodbye_unclear": (
+            "Het lukt me helaas niet goed je te verstaan. Ik heb genoteerd wat ik kon verstaan. "
+            "Bel gerust later nog eens. Dag!"
+        ),
+    },
+}
+NOTED_URGENT = "Ik zet erbij dat het dringend is."
+NOTED_URGENT_DONE = "Ik heb erbij gezet dat het dringend is."
+
+# A silent caller (no message noted yet) is asked whether they are still there this many times, then the call ends
+MAX_SILENCE_NUDGES = 2
+SILENCE_NUDGE = (
+    "De beller zegt al even niets. Vraag in één korte zin of de beller er nog is, of stel je laatste vraag nog eens "
+    "in andere woorden."
+)
