@@ -9,7 +9,7 @@ Subclasses supply the instructions (`instructions_for`) and, optionally, notes f
 
 from collections.abc import AsyncIterable, AsyncIterator
 
-from livekit.agents import Agent, ModelSettings, llm
+from livekit.agents import Agent, APIError, ModelSettings, llm
 from livekit.agents.types import FlushSentinel
 from livekit.agents.voice.generation import update_instructions as set_instructions
 from loguru import logger
@@ -27,6 +27,7 @@ class VoiceAgent(Agent):
         self.base_instructions = instructions
         self.lang = lang  # the caller's language: words the code listens for, filler sounds, digit words
         self.filler_turn = -10  # the caller turn whose reply last got a filler sound
+        self.llm_failures = 0  # LLM calls in a row that failed, retries included
 
     def instructions_for(self, chat_ctx: llm.ChatContext) -> str:
         """The instructions for the next LLM call; called right before every call. Default: as given at start."""
@@ -34,6 +35,13 @@ class VoiceAgent(Agent):
 
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         """A note from code about the caller's last turn (facts the model gets wrong itself), or ""."""
+        return ""
+
+    def on_llm_failure(self, chat_ctx: llm.ChatContext, failures: int) -> str:
+        """The LLM gave no answer, retries included; `failures` in a row. Returns what code says instead ("" for
+        nothing); may also end the call. Without this the line goes dead: the caller hears nothing at all.
+        `chat_ctx` is the conversation the LLM was given: it has the caller's newest turn, the agent's own history
+        may not have it yet."""
         return ""
 
     async def llm_node(
@@ -68,15 +76,24 @@ class VoiceAgent(Agent):
         # Code's notes go right next to the caller's words: at the end of the long system prompt the model overlooked
         # them
         annotate_last_user_turn(history, self.code_note(chat_ctx), self.lang.note_wrapper)
-        async for chunk in Agent.default.llm_node(self, history, tools, model_settings):
-            if isinstance(chunk, str):
-                text += chunk
-            elif isinstance(chunk, llm.ChatChunk) and chunk.delta and chunk.delta.content:
-                text += chunk.delta.content
-                if chunk.delta.tool_calls:
-                    rest.append(chunk.model_copy(update={"delta": chunk.delta.model_copy(update={"content": None})}))
-            else:
-                rest.append(chunk)
+        try:
+            async for chunk in Agent.default.llm_node(self, history, tools, model_settings):
+                if isinstance(chunk, str):
+                    text += chunk
+                elif isinstance(chunk, llm.ChatChunk) and chunk.delta and chunk.delta.content:
+                    text += chunk.delta.content
+                    if chunk.delta.tool_calls:
+                        delta = chunk.delta.model_copy(update={"content": None})
+                        rest.append(chunk.model_copy(update={"delta": delta}))
+                else:
+                    rest.append(chunk)
+        except APIError as err:
+            self.llm_failures += 1
+            logger.error("LLM gave no answer ({} in a row): {}", self.llm_failures, err)
+            if instead := self.on_llm_failure(chat_ctx, self.llm_failures):
+                yield instead
+            return
+        self.llm_failures = 0
         tool_call = any(isinstance(c, llm.ChatChunk) and c.delta and c.delta.tool_calls for c in rest)
         say = "" if tool_call else spoken_reply(text)
         if text.strip() and say != text.strip():

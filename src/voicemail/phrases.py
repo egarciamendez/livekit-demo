@@ -22,6 +22,11 @@ REGISTERS = {
         "goodbye": "Dank u wel, uw bericht is genoteerd. We bellen u zo snel mogelijk terug. Tot ziens.",
         "ask_anything_else": "Wilt u verder nog iets doorgeven?",
         "goodbye_silent": "Ik hoor u helaas niet meer. Belt u gerust nog eens. Tot ziens.",
+        "llm_failed": "Excuses, ik was u even kwijt. Wat zei u?",
+        "goodbye_failure": (
+            "Excuses, er is een technische storing. Ik heb genoteerd wat ik had. Belt u gerust later nog eens. "
+            "Tot ziens."
+        ),
         "goodbye_unclear": (
             "Het lukt me helaas niet goed u te verstaan. Ik heb genoteerd wat ik kon verstaan. "
             "Belt u gerust later nog eens. Tot ziens."
@@ -37,6 +42,8 @@ REGISTERS = {
         "goodbye": "Dank je wel, je bericht is genoteerd. We bellen je zo snel mogelijk terug. Dag!",
         "ask_anything_else": "Wil je verder nog iets doorgeven?",
         "goodbye_silent": "Ik hoor je helaas niet meer. Bel gerust nog eens. Dag!",
+        "llm_failed": "Sorry, ik was je even kwijt. Wat zei je?",
+        "goodbye_failure": "Sorry, er is een technische storing. Ik heb genoteerd wat ik had. Bel gerust later nog eens. Dag!",
         "goodbye_unclear": (
             "Het lukt me helaas niet goed je te verstaan. Ik heb genoteerd wat ik kon verstaan. "
             "Bel gerust later nog eens. Dag!"
@@ -46,6 +53,8 @@ REGISTERS = {
 NOTED_URGENT = "Ik zet erbij dat het dringend is."
 NOTED_URGENT_DONE = "Ik heb erbij gezet dat het dringend is."
 
+# The LLM failing this many calls in a row (each with its retries) ends the call from code
+MAX_LLM_FAILURES = 2
 # A silent caller (no message noted yet) is asked whether they are still there this many times, then the call ends
 MAX_SILENCE_NUDGES = 2
 SILENCE_NUDGE = (

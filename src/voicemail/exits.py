@@ -9,10 +9,10 @@ from livekit.agents.voice import SpeechHandle
 from voicebot.agent import VoiceAgent
 from voicebot.call import hang_up
 from voicebot.chat import user_lines
-from voicebot.text.caller import is_closing
+from voicebot.text.caller import clean_speech, is_closing
 from voicebot.text.phone import normalize_phone
 from voicemail import store
-from voicemail.phrases import MAX_SILENCE_NUDGES, MAX_USER_TURNS, REGISTERS, SILENCE_NUDGE
+from voicemail.phrases import MAX_LLM_FAILURES, MAX_SILENCE_NUDGES, MAX_USER_TURNS, REGISTERS, SILENCE_NUDGE
 
 
 class VoicemailCall(VoiceAgent):
@@ -40,13 +40,15 @@ class VoicemailCall(VoiceAgent):
         """Everything the caller said, in order."""
         return [line for line in user_lines(self.chat_ctx) if line]
 
-    def _write(self, fields: dict[str, object]) -> None:
-        store.append(fields, self._transcript())
+    def _write(self, fields: dict[str, object], transcript: list[str] | None = None) -> None:
+        store.append(fields, self._transcript() if transcript is None else transcript)
 
-    async def end_incomplete(self, session: AgentSession, fields: dict[str, object], goodbye: str) -> None:
+    async def end_incomplete(
+        self, session: AgentSession, fields: dict[str, object], goodbye: str, transcript: list[str] | None = None
+    ) -> None:
         """End a call without a complete message: save what is known (plus the transcript) and say `goodbye`."""
         self.finished = True
-        self._write({"onvolledig": True, **fields})
+        self._write({"onvolledig": True, **fields}, transcript)
         await hang_up(session, self.phrase(goodbye))
 
     async def on_silence(self) -> None:
@@ -77,6 +79,24 @@ class VoicemailCall(VoiceAgent):
                 reason = {"reden": "maximaal aantal beurten bereikt"}
                 asyncio.create_task(self.end_incomplete(self.session, reason, "goodbye_unclear"))
             raise StopResponse()
+
+    def on_llm_failure(self, chat_ctx: llm.ChatContext, failures: int) -> str:
+        """The LLM gave no answer. With a message noted: save it and end normally. Otherwise ask the caller to say
+        it again, so the LLM gets another go; after MAX_LLM_FAILURES in a row, end the call keeping what is known."""
+        if self.finished:
+            return ""
+        transcript = [line for line in user_lines(chat_ctx) if line]
+        if self.pending is not None:
+            # The caller was answering "nog iets?": keep their words as the addition, unless it was just a goodbye
+            after = transcript[self.turns_at_note :]
+            aanvulling = "" if after and is_closing(after[-1], self.lang) else clean_speech(" ".join(after), self.lang)
+            asyncio.create_task(self.finish_call(self.session, aanvulling))
+            return ""
+        if failures < MAX_LLM_FAILURES:
+            return self.phrase("llm_failed")
+        reason = {"reden": "taalmodel gaf geen antwoord"}
+        asyncio.create_task(self.end_incomplete(self.session, reason, "goodbye_failure", transcript))
+        return ""
 
     async def finish_without_message(self, session: AgentSession, naam: str, telefoonnummer: str) -> None:
         """The caller says goodbye before leaving a message ("ja klopt, doei"): save a callback request and hang up
