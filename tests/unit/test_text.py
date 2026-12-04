@@ -16,6 +16,15 @@ class TestCleanSpeech:
     def test_leaves_normal_words_alone(self):
         assert clean_speech("Hummus en ehbo-doos", NL) == "Hummus en ehbo-doos"
 
+    def test_drops_reply_opener(self):
+        # 4 Dec: saved as "Ja gewoon even terugbellen."
+        assert clean_speech("Ja, uh, gewoon even terugbellen.", NL) == "Gewoon even terugbellen."
+        assert clean_speech("Nou ja, oké. De kraan lekt.", NL) == "De kraan lekt."
+
+    def test_keeps_ja_and_nee_inside_or_meaningful(self):
+        assert clean_speech("Japie belt nog. Ja echt.", NL) == "Japie belt nog. Ja echt."
+        assert clean_speech("Nee, de verwarming doet het niet.", NL) == "Nee, de verwarming doet het niet."
+
 
 class TestMessageFrom:
     TURNS = (

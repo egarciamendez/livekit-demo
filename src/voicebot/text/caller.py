@@ -23,8 +23,10 @@ def is_closing(text: str, lang: Locale) -> bool:
 
 
 def clean_speech(text: str, lang: Locale) -> str:
-    """The caller's words without filler sounds ("uh", "uhm", "eh"), sentences starting with a capital."""
+    """The caller's words as a message: without filler sounds ("uh", "uhm", "eh") and without the "ja," or "nou,"
+    that opens a reply, sentences starting with a capital."""
     text = re.sub(r"\s+", " ", lang.hesitation.sub("", text)).strip(" ,")
+    text = lang.lead_in.sub("", text)
     text = re.sub(r"\s+([,.?!])", r"\1", text)
     return re.sub(r"(^|[.?!]\s+)(\w)", lambda m: m.group(1) + m.group(2).upper(), text)
 
