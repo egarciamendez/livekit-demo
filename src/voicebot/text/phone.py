@@ -36,7 +36,21 @@ def number_note(text: str, lang: Locale) -> str:
     number = "+" + digits if re.search(r"\+\s*\d", text) else digits
     if phone_problem(number, lang) is None:
         return lang.number_valid.format(number=number)
-    return lang.number_count.format(count=len(digits), digits=digits)
+    return number_fault(number, lang).format(count=len(digits), digits=digits)
+
+
+def number_fault(number: str, lang: Locale) -> str:
+    """The note template for what is wrong with an invalid number: the more specific, the better the model's
+    answer. With only "not valid" it still read the number back as if it were fine."""
+    if number.startswith(("+", "00")) or not lang.national_length:
+        return lang.number_count
+    if not number.startswith(lang.trunk_prefix):
+        return lang.number_prefix or lang.number_count
+    if len(number) < lang.national_length:
+        return lang.number_short or lang.number_count
+    if len(number) > lang.national_length:
+        return lang.number_long or lang.number_count
+    return lang.number_count
 
 
 def contains_number(text: str, number: str, lang: Locale) -> bool:

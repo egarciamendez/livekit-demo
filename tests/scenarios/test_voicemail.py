@@ -88,3 +88,16 @@ async def test_first_name_only_switches_to_je(call):
     said = spoken(await c.say("Ja, met Willem."))
     assert c.agent.register == "je"
     assert not FORMAL.search(said), said
+
+
+async def test_invalid_number_is_not_read_back_as_if_fine(call):
+    # 4 Dec: "Negen, acht, …, nul" (doesn't start with 0) was read back with "Klopt dat?"
+    c = await call(history(NAME_ASKED, NUMBER_ASKED))
+    said = spoken(await c.say("Negen, acht, zeven, zes, vijf, vier, drie, twee, één, nul."))
+    assert "klopt" not in said.lower(), said
+
+
+async def test_short_number_is_not_read_back_as_if_fine(call):
+    c = await call(history(NAME_ASKED, NUMBER_ASKED))
+    said = spoken(await c.say("06 52 01 51 8"))
+    assert "klopt" not in said.lower(), said

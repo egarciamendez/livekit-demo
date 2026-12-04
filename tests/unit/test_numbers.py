@@ -68,8 +68,14 @@ class TestNumberNote:
     def test_country_code_keeps_its_plus(self):
         assert "+31652015182 is een geldig" in number_note("+31 6 52 01 51 82", NL)
 
-    def test_invalid_number_gets_the_count(self):
-        assert "precies 9 cijfers: 065201518" in number_note("06 52 01 51 8", NL)
+    def test_invalid_number_says_what_is_wrong(self):
+        assert "9 cijfers: 065201518" in number_note("06 52 01 51 8", NL) and "ontbreekt" in number_note(
+            "06 52 01 51 8", NL
+        )
+        assert "te veel" in number_note("06 52 01 51 82 3", NL)
+        assert "begint met 0" in number_note("Negen, acht, zeven, zes, vijf, vier, drie, twee, één, nul.", NL)
+        for note in (number_note(x, NL) for x in ("06 52 01 51 8", "06 52 01 51 82 3", "98 76 54 32 10")):
+            assert "Lees het niet voor" in note
 
     def test_nothing_without_digits(self):
         assert number_note("Ik heb een vraag.", NL) == ""

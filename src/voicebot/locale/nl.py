@@ -13,6 +13,8 @@ NL = Locale(
     country_code="31",
     # 0 or +31/0031, then 9 digits
     phone_national=re.compile(r"^(?:0|(?:\+|00)31)[1-9]\d{8}$"),
+    trunk_prefix="0",
+    national_length=10,
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
     hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
     closing_words=re.compile(r"\b(?:doei|dag|tot ziens|dat was het|dat is het|nee hoor|nee,? dank)\b", re.IGNORECASE),
@@ -53,5 +55,20 @@ NL = Locale(
     number_count=(
         "In het laatste antwoord van de beller staan precies {count} cijfers: {digits}. Dat is geen geldig nummer. "
         "Tel zelf niet na; gebruik deze telling."
+    ),
+    number_short=(
+        "In het laatste antwoord van de beller staan {count} cijfers: {digits}. Een Nederlands nummer heeft er 10, "
+        "dus er ontbreekt iets en dit is geen geldig nummer. Lees het niet voor ter controle en vraag niet of het "
+        "klopt. Noem de cijfers die je hoorde en vraag welk cijfer er ontbreekt. Tel zelf niet na."
+    ),
+    number_long=(
+        "In het laatste antwoord van de beller staan {count} cijfers: {digits}. Een Nederlands nummer heeft er 10, "
+        "dus er is een cijfer te veel en dit is geen geldig nummer. Lees het niet voor ter controle en vraag niet of "
+        "het klopt. Noem de cijfers die je hoorde en vraag het nummer nog eens. Tel zelf niet na."
+    ),
+    number_prefix=(
+        "In het laatste antwoord van de beller staan de cijfers {digits}. Een Nederlands telefoonnummer begint met "
+        "0 (of +31), dit niet, dus het is geen geldig nummer. Lees het niet voor ter controle en vraag niet of het "
+        "klopt. Zeg dat een telefoonnummer met een 0 begint en vraag het nummer nog eens."
     ),
 )

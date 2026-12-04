@@ -26,6 +26,8 @@ class Locale:
     ambiguous_digit_words: re.Pattern = re.compile(r"(?!)")
     country_code: str = ""  # e.g. "31"; national numbers start with a 0 instead
     phone_national: re.Pattern = re.compile(r"(?!)")  # a complete national number, separators removed
+    trunk_prefix: str = "0"  # a national number starts with this
+    national_length: int = 0  # digits in a national number, trunk prefix included; 0 = no fixed length
 
     # --- What the caller's words signal ------------------------------------------------------------------------
     hesitation: re.Pattern = re.compile(r"(?!)")  # "uh", "uhm", with the commas around them
@@ -41,7 +43,10 @@ class Locale:
     note_wrapper: str = "[{note}]"  # around a note added to the caller's turn, so the model knows who said it
     phone_invalid: str = ""  # {number}, {count}
     number_valid: str = ""  # {number}
-    number_count: str = ""  # {count}, {digits}
+    number_count: str = ""  # {count}, {digits}: not valid, no specific reason
+    number_short: str = ""  # {count}, {digits}: a digit or more missing
+    number_long: str = ""  # {count}, {digits}: a digit or more too many
+    number_prefix: str = ""  # {count}, {digits}: doesn't start with the trunk prefix or a country code
 
     @property
     def digit_words(self) -> dict[str, str]:
