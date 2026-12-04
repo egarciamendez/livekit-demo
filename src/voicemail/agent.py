@@ -10,7 +10,8 @@ from loguru import logger
 from voicebot.agent import VoiceAgent
 from voicebot.call import hang_up
 from voicebot.chat import user_lines
-from voicebot.text.caller import CLOSING_WORDS, clean_speech, informal_caller, message_from
+from voicebot.locale.nl import NL
+from voicebot.text.caller import clean_speech, informal_caller, is_closing, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
 from voicebot.text.safety import safe_reaction
 from voicemail import store
@@ -30,7 +31,7 @@ class Voicemail(VoiceAgent):
     def __init__(self, chat_ctx: llm.ChatContext | None = None) -> None:
         """`chat_ctx` starts the agent mid-call (tests); a real call starts empty."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
-        super().__init__(instructions=self._current_instructions(), chat_ctx=chat_ctx)
+        super().__init__(instructions=self._current_instructions(), lang=NL, chat_ctx=chat_ctx)
         self.user_turns = 0
         self.finished = False
         # The noted message, held until finish; saved on shutdown too, so a caller hanging up after
@@ -52,7 +53,7 @@ class Voicemail(VoiceAgent):
 
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         lines = user_lines(chat_ctx)
-        return number_note(lines[-1]) if lines else ""
+        return number_note(lines[-1], self.lang) if lines else ""
 
     def phrase(self, key: str) -> str:
         """A fixed sentence in the current form of address."""
@@ -68,7 +69,7 @@ class Voicemail(VoiceAgent):
         if self.register != "u":
             return
         for i, text in enumerate(user_lines(chat_ctx)):
-            if informal_caller(text, first_turn=i == 0):
+            if informal_caller(text, first_turn=i == 0, lang=self.lang):
                 self.register = "je"
                 logger.info("aanspreekvorm: je (beller: {!r})", text)
                 return
@@ -121,7 +122,7 @@ class Voicemail(VoiceAgent):
                 continue
             if item.role == "user":
                 user_turns += 1
-            elif item.role == "assistant" and contains_number(item.text_content, number):
+            elif item.role == "assistant" and contains_number(item.text_content, number, self.lang):
                 found = user_turns
         return found
 
@@ -153,7 +154,7 @@ class Voicemail(VoiceAgent):
             logger.warning("note_message genegeerd: bericht is al genoteerd")
             return
         number = normalize_phone(telefoonnummer)
-        if problem := phone_problem(number):
+        if problem := phone_problem(number, self.lang):
             raise ToolError(problem)
         if not naam.strip():
             raise ToolError("De naam ontbreekt. Vraag de beller naar de naam en lees naam en nummer voor.")
@@ -167,14 +168,14 @@ class Voicemail(VoiceAgent):
         transcript = self._transcript()
         # Search the whole call for where the message begins; without a match, use what was said after the
         # read-back confirmation (the first turn after the read-back is the "ja, klopt")
-        bericht = message_from(transcript, begin, read_back_at) or clean_speech(
-            " ".join(transcript[read_back_at + 1 :])
+        bericht = message_from(transcript, begin, self.lang, read_back_at=read_back_at) or clean_speech(
+            " ".join(transcript[read_back_at + 1 :]), self.lang
         )
         if not bericht:
             raise ToolError("Het bericht ontbreekt. Vraag de beller waar het over gaat.")
         self.turns_at_note = len(transcript)
         self.pending = {"naam": naam.strip(), "telefoonnummer": number, "bericht": bericht, "dringend": dringend}
-        lines = [safe_reaction(reactie), NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]
+        lines = [safe_reaction(reactie, self.lang), NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]
         # Not interruptible: a stray "ja" or bit of echo must not cut off the question the caller has to answer
         self.closing_question = ctx.session.say(" ".join(line for line in lines if line), allow_interruptions=False)
 
@@ -211,7 +212,9 @@ class Voicemail(VoiceAgent):
                 "Vraag kort of er verder nog iets doorgegeven moet worden en roep daarna finish aan."
             )
         # The addition is what the caller said after "nog iets?", in their own words
-        aanvulling = clean_speech(" ".join(self._transcript()[self.turns_at_note :])) if iets_toegevoegd else ""
+        aanvulling = (
+            clean_speech(" ".join(self._transcript()[self.turns_at_note :]), self.lang) if iets_toegevoegd else ""
+        )
         # Asking for priority gets a factual answer about the note, never a promise about when someone calls back
         acknowledgement = ""
         if voorrang_gevraagd:
@@ -223,7 +226,7 @@ class Voicemail(VoiceAgent):
         """The caller says goodbye before leaving a message ("ja klopt, doei"): save a callback request and hang up
         straight away. A ToolError here would cost an extra, sometimes slow, LLM round while the caller waits."""
         transcript = self._transcript()
-        if not transcript or not CLOSING_WORDS.search(transcript[-1]):
+        if not transcript or not is_closing(transcript[-1], self.lang):
             # Not a goodbye: the model jumped ahead, the caller still has to tell what it is about
             raise ToolError("Er is nog geen bericht genoteerd. Vraag waar het over gaat en roep note_message aan.")
         self.finished = True

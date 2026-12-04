@@ -85,9 +85,7 @@ class Call:
 def spoken(result: RunResult) -> str:
     """Everything the agent said during one turn, tool speech included."""
     return " ".join(
-        e.item.text_content or ""
-        for e in result.events
-        if e.type == "message" and e.item.role == "assistant"
+        e.item.text_content or "" for e in result.events if e.type == "message" and e.item.role == "assistant"
     )
 
 

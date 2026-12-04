@@ -6,8 +6,9 @@ from livekit.agents import llm
 from livekit.agents.types import FlushSentinel
 
 from voicebot.chat import clean_history
-from voicebot.fillers import FILLER_DEFAULT, FILLER_LONG_TURN, FILLER_QUESTION, choose_filler, with_filler
-from voicebot.text.caller import CLOSING_WORDS, informal_caller
+from voicebot.fillers import choose_filler, with_filler
+from voicebot.locale.nl import NL
+from voicebot.text.caller import informal_caller, is_closing
 from voicemail.agent import Voicemail
 
 
@@ -20,20 +21,20 @@ def ctx(*items: tuple[str, str]) -> llm.ChatContext:
 
 class TestRegister:
     def test_full_name_stays_formal(self):
-        assert not informal_caller("Ja, Jan de Koning ben ik. Hallo.", first_turn=True)
+        assert not informal_caller("Ja, Jan de Koning ben ik. Hallo.", first_turn=True, lang=NL)
 
     def test_first_name_only_is_informal(self):
-        assert informal_caller("Ja, met, uh, Willem.", first_turn=True)
+        assert informal_caller("Ja, met, uh, Willem.", first_turn=True, lang=NL)
 
     def test_first_name_only_counts_on_first_turn_only(self):
-        assert not informal_caller("Willem.", first_turn=False)
+        assert not informal_caller("Willem.", first_turn=False, lang=NL)
 
     def test_je_to_the_agent_is_informal(self):
-        assert informal_caller("Kun je dat herhalen?", first_turn=False)
-        assert informal_caller("Ja hoor, doei.", first_turn=False)
+        assert informal_caller("Kun je dat herhalen?", first_turn=False, lang=NL)
+        assert informal_caller("Ja hoor, doei.", first_turn=False, lang=NL)
 
     def test_generic_je_is_not(self):
-        assert not informal_caller("Dan weet je het niet meer.", first_turn=False)
+        assert not informal_caller("Dan weet je het niet meer.", first_turn=False, lang=NL)
 
     def test_agent_switches_once_and_for_all(self):
         agent = Voicemail()
@@ -47,24 +48,24 @@ class TestRegister:
 class TestClosingWords:
     def test_goodbyes(self):
         for text in ("Ja, hoor, is goed, hoor. Doei .", "Nee hoor, dank je wel.", "Dat was het."):
-            assert CLOSING_WORDS.search(text), text
+            assert is_closing(text, NL), text
 
     def test_not_goodbyes(self):
         for text in ("Ja, klopt.", "Oma is zaterdag jarig.", "Daglicht"):
-            assert not CLOSING_WORDS.search(text), text
+            assert not is_closing(text, NL), text
 
 
 class TestChooseFiller:
     def test_by_what_the_caller_said(self):
-        assert choose_filler(ctx(("user", "Wat was mijn nummer?"))) == FILLER_QUESTION
-        assert choose_filler(ctx(("user", "Ja, klopt."))) == FILLER_DEFAULT
+        assert choose_filler(ctx(("user", "Wat was mijn nummer?")), NL) == NL.fillers.question
+        assert choose_filler(ctx(("user", "Ja, klopt.")), NL) == NL.fillers.default
         story = "de kamer was vies toen we terugkwamen, overal modder en zand en de dozen stonden er nog. Oké?"
-        assert choose_filler(ctx(("user", story))) == FILLER_LONG_TURN
+        assert choose_filler(ctx(("user", story)), NL) == NL.fillers.long_turn
 
     def test_none_when_wrapping_up_or_agent_speaks_first(self):
-        assert choose_filler(ctx(("user", "Nee hoor, doei."))) is None
-        assert choose_filler(ctx(("user", "Jan."), ("assistant", "En uw nummer?"))) is None
-        assert choose_filler(llm.ChatContext()) is None
+        assert choose_filler(ctx(("user", "Nee hoor, doei.")), NL) is None
+        assert choose_filler(ctx(("user", "Jan."), ("assistant", "En uw nummer?")), NL) is None
+        assert choose_filler(llm.ChatContext(), NL) is None
 
 
 class TestWithFiller:

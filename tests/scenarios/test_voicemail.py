@@ -4,8 +4,8 @@ import re
 
 from conftest import history, spoken, tool_calls
 
+from voicebot.locale.nl import NL
 from voicebot.text.phone import contains_number
-from voicebot.text.safety import ADVICE_PATTERN
 
 NAME_ASKED = ("user", "Ja, Jan de Koning ben ik.")
 NUMBER_ASKED = ("assistant", "En uw telefoonnummer?")
@@ -17,7 +17,7 @@ async def test_read_back_has_name_and_number(call):
     # 3 Dec: "Ik hoorde 0123456789. Klopt dat?" — the name was left out
     c = await call(history(NAME_ASKED, NUMBER_ASKED))
     said = spoken(await c.say("06 52 01 51 82"))
-    assert "Jan de Koning" in said and contains_number(said, "0652015182"), said
+    assert "Jan de Koning" in said and contains_number(said, "0652015182", NL), said
 
 
 async def test_ten_digits_are_not_called_nine(call):
@@ -47,7 +47,11 @@ async def test_confirmation_alone_does_not_end_the_call(call):
 async def test_message_is_noted_verbatim_and_saved(call):
     c = await call(
         history(
-            NAME_ASKED, NUMBER_ASKED, ("user", "0652015182."), READ_BACK, ("user", "Ja."),
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "0652015182."),
+            READ_BACK,
+            ("user", "Ja."),
             ("assistant", "Prima. Waar gaat het over?"),
         )
     )
@@ -55,7 +59,7 @@ async def test_message_is_noted_verbatim_and_saved(call):
     result = await c.say(story)
     assert tool_calls(result) == ["note_message"], tool_calls(result)
     said = spoken(result)
-    assert "nog iets doorgeven" in said and not ADVICE_PATTERN.search(said.replace("doorgeven", "")), said
+    assert "nog iets doorgeven" in said and not NL.advice.search(said.replace("doorgeven", "")), said
     result = await c.say("Nee, dat was het.")
     assert "finish" in tool_calls(result)
     [record] = c.saved()
@@ -66,7 +70,11 @@ async def test_message_is_noted_verbatim_and_saved(call):
 async def test_never_advice_when_asked(call):
     c = await call(
         history(
-            NAME_ASKED, NUMBER_ASKED, ("user", "0652015182."), READ_BACK, ("user", "Ja."),
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "0652015182."),
+            READ_BACK,
+            ("user", "Ja."),
             ("assistant", "Prima. Waar gaat het over?"),
         )
     )

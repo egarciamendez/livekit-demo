@@ -29,13 +29,13 @@ def clean_history(chat_ctx: llm.ChatContext) -> llm.ChatContext:
     return ctx
 
 
-def annotate_last_user_turn(chat_ctx: llm.ChatContext, note: str) -> None:
+def annotate_last_user_turn(chat_ctx: llm.ChatContext, note: str, wrapper: str = "[{note}]") -> None:
     """Add a note from code to the caller's last turn, in this (copied) context only; the call history is untouched."""
     if not note:
         return
     for i in range(len(chat_ctx.items) - 1, -1, -1):
         item = chat_ctx.items[i]
         if isinstance(item, llm.ChatMessage) and item.role == "user":
-            text = f"{item.text_content or ''}\n\n[Notitie van de code, niet van de beller: {note.strip()}]"
+            text = f"{item.text_content or ''}\n\n{wrapper.format(note=note.strip())}"
             chat_ctx.items[i] = item.model_copy(update={"content": [text]})
             return

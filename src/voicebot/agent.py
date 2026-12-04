@@ -16,18 +16,21 @@ from loguru import logger
 
 from voicebot.chat import annotate_last_user_turn, clean_history
 from voicebot.fillers import choose_filler, with_filler
+from voicebot.locale import Locale
 from voicebot.text.replies import spoken_reply
 from voicebot.text.speakable import speakable_stream
 
 
 class VoiceAgent(Agent):
-    def __init__(self, *, instructions: str, chat_ctx: llm.ChatContext | None = None, **kwargs) -> None:
+    def __init__(self, *, instructions: str, lang: Locale, chat_ctx: llm.ChatContext | None = None, **kwargs) -> None:
         super().__init__(instructions=instructions, chat_ctx=chat_ctx, **kwargs)
+        self.base_instructions = instructions
+        self.lang = lang  # the caller's language: words the code listens for, filler sounds, digit words
         self.filler_turn = -10  # the caller turn whose reply last got a filler sound
 
     def instructions_for(self, chat_ctx: llm.ChatContext) -> str:
-        """The instructions for the next LLM call; called right before every call."""
-        return self.instructions
+        """The instructions for the next LLM call; called right before every call. Default: as given at start."""
+        return self.base_instructions
 
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         """A note from code about the caller's last turn (facts the model gets wrong itself), or ""."""
@@ -39,7 +42,7 @@ class VoiceAgent(Agent):
         """The LLM's reply as it should be spoken, with a filler sound first if the LLM is slow."""
         # Counted from the context, not self.user_turns: a preemptive reply starts before on_user_turn_completed
         turn = sum(1 for item in chat_ctx.items if isinstance(item, llm.ChatMessage) and item.role == "user")
-        filler = None if self.filler_turn == turn - 1 else choose_filler(chat_ctx)
+        filler = None if self.filler_turn == turn - 1 else choose_filler(chat_ctx, self.lang)
         async for chunk in with_filler(self._spoken_reply(chat_ctx, tools, model_settings), filler):
             if filler is not None and chunk is filler:
                 self.filler_turn = turn
@@ -64,7 +67,7 @@ class VoiceAgent(Agent):
         set_instructions(history, instructions=self.instructions_for(chat_ctx), add_if_missing=False)
         # Code's notes go right next to the caller's words: at the end of the long system prompt the model overlooked
         # them
-        annotate_last_user_turn(history, self.code_note(chat_ctx))
+        annotate_last_user_turn(history, self.code_note(chat_ctx), self.lang.note_wrapper)
         async for chunk in Agent.default.llm_node(self, history, tools, model_settings):
             if isinstance(chunk, str):
                 text += chunk
@@ -77,7 +80,7 @@ class VoiceAgent(Agent):
         tool_call = any(isinstance(c, llm.ChatChunk) and c.delta and c.delta.tool_calls for c in rest)
         say = "" if tool_call else spoken_reply(text)
         if text.strip() and say != text.strip():
-            logger.info("LLM-tekst aangepast voor spraak: {!r} -> {!r}", text, say)
+            logger.info("LLM text adjusted for speech: {!r} -> {!r}", text, say)
         if say:
             yield say
         for chunk in rest:
@@ -85,4 +88,4 @@ class VoiceAgent(Agent):
 
     async def tts_node(self, text: AsyncIterable[str], model_settings: ModelSettings):
         # Read phone numbers in digit pairs before they reach the TTS
-        return Agent.default.tts_node(self, speakable_stream(text), model_settings)
+        return Agent.default.tts_node(self, speakable_stream(text, self.lang), model_settings)

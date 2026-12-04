@@ -1,5 +1,6 @@
 """Text handling: cleaning the caller's speech and the model's replies, message extraction, reaction filter."""
 
+from voicebot.locale.nl import NL
 from voicebot.text.caller import clean_speech, message_from
 from voicebot.text.replies import spoken_reply, without_fillers
 from voicebot.text.safety import safe_reaction
@@ -7,13 +8,13 @@ from voicebot.text.safety import safe_reaction
 
 class TestCleanSpeech:
     def test_drops_filler_sounds_and_their_commas(self):
-        assert clean_speech("We hebben, uh, lekkage") == "We hebben lekkage"
+        assert clean_speech("We hebben, uh, lekkage", NL) == "We hebben lekkage"
 
     def test_capitalises_sentences(self):
-        assert clean_speech("uhm, de kamer is vies. er ligt zand") == "De kamer is vies. Er ligt zand"
+        assert clean_speech("uhm, de kamer is vies. er ligt zand", NL) == "De kamer is vies. Er ligt zand"
 
     def test_leaves_normal_words_alone(self):
-        assert clean_speech("Hummus en ehbo-doos") == "Hummus en ehbo-doos"
+        assert clean_speech("Hummus en ehbo-doos", NL) == "Hummus en ehbo-doos"
 
 
 class TestMessageFrom:
@@ -27,20 +28,20 @@ class TestMessageFrom:
 
     def test_whole_turn_where_begin_occurs_through_later_turns(self):
         # The model quotes from the middle; the caller's first sentence is kept anyway
-        assert message_from(list(self.TURNS), "de kamer was vies") == (
+        assert message_from(list(self.TURNS), "de kamer was vies", NL) == (
             "Ik bel even, want de kamer was vies. Overal zand. En de dozen staan er nog."
         )
 
     def test_allows_skipped_words_in_the_quote(self):
-        assert message_from(list(self.TURNS), "de kamer vies") != ""
+        assert message_from(list(self.TURNS), "de kamer vies", NL) != ""
 
     def test_message_before_read_back_stops_at_read_back(self):
         turns = ["Jan, de kraan lekt.", "0612345678.", "Ja, klopt."]
-        assert message_from(turns, "de kraan lekt", read_back_at=2) == "Jan, de kraan lekt. 0612345678."
+        assert message_from(turns, "de kraan lekt", NL, read_back_at=2) == "Jan, de kraan lekt. 0612345678."
 
     def test_not_found(self):
-        assert message_from(list(self.TURNS), "iets heel anders") == ""
-        assert message_from(list(self.TURNS), "") == ""
+        assert message_from(list(self.TURNS), "iets heel anders", NL) == ""
+        assert message_from(list(self.TURNS), "", NL) == ""
 
 
 class TestSpokenReply:
@@ -59,19 +60,19 @@ class TestSpokenReply:
 
 class TestSafeReaction:
     def test_plain_reaction_is_kept(self):
-        assert safe_reaction("Dat klinkt ernstig.") == "Dat klinkt ernstig."
+        assert safe_reaction("Dat klinkt ernstig.", NL) == "Dat klinkt ernstig."
 
     def test_question_is_dropped(self):
         # Code asks "nog iets?" itself right after the reaction
-        assert safe_reaction("Dat klinkt goed. Is er nog iets?") == "Dat klinkt goed."
+        assert safe_reaction("Dat klinkt goed. Is er nog iets?", NL) == "Dat klinkt goed."
 
     def test_advice_is_never_spoken(self):
-        assert safe_reaction("Draai de hoofdkraan dicht.") == ""
-        assert safe_reaction("U kunt beter 112 bellen.") == ""
+        assert safe_reaction("Draai de hoofdkraan dicht.", NL) == ""
+        assert safe_reaction("U kunt beter 112 bellen.", NL) == ""
 
     def test_callback_promise_is_never_spoken(self):
-        assert safe_reaction("We bellen u zo snel mogelijk terug.") == ""
-        assert safe_reaction("Er wordt contact met u opgenomen.") == ""
+        assert safe_reaction("We bellen u zo snel mogelijk terug.", NL) == ""
+        assert safe_reaction("Er wordt contact met u opgenomen.", NL) == ""
 
     def test_too_long_is_dropped(self):
-        assert safe_reaction("Dat " * 30) == ""
+        assert safe_reaction("Dat " * 30, NL) == ""
