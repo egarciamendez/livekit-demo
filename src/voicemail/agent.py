@@ -16,6 +16,7 @@ from voicebot.text.phone import contains_number, normalize_phone, number_note, p
 from voicebot.text.safety import safe_reaction
 from voicemail import store
 from voicemail.phrases import (
+    GREETING,
     MAX_SILENCE_NUDGES,
     MAX_USER_TURNS,
     NOTED_URGENT,
@@ -73,6 +74,12 @@ class Voicemail(VoiceAgent):
                 self.register = "je"
                 logger.info("aanspreekvorm: je (beller: {!r})", text)
                 return
+
+    async def on_enter(self) -> None:
+        """The call starts: say the fixed greeting. Not when started mid-call (tests start from a history)."""
+        said = [i for i in self.chat_ctx.items if isinstance(i, llm.ChatMessage) and i.role in ("user", "assistant")]
+        if not said:
+            self.session.say(GREETING, allow_interruptions=False)
 
     async def on_silence(self) -> None:
         """The caller has said nothing for user_away_timeout seconds."""

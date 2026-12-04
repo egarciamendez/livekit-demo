@@ -18,12 +18,9 @@ from livekit.plugins import openai
 
 from voicemail import store
 from voicemail.agent import Voicemail
+from voicemail.phrases import GREETING
 
 ENV_FILE = Path(__file__).parents[2] / ".env.local"
-GREETING = (
-    "Hallo. U spreekt met de digitale voicemail van de familie Van Asperen. Ik geef uw bericht graag door. "
-    "Met wie spreek ik?"
-)
 
 
 def _load_env() -> None:

@@ -1,5 +1,12 @@
 """Fixed sentences the voicemail speaks itself, per form of address, and the limits on a call."""
 
+# Fixed opening, not generated: AI disclosure first. Always formal: nothing is known about the caller yet.
+GREETING = (
+    "Hallo. U spreekt met de digitale voicemail van de familie Van Asperen. "
+    "Ik geef uw bericht graag door. "
+    "Met wie spreek ik?"
+)
+
 # Safety net: after this many caller turns without a saved message, code ends the call
 MAX_USER_TURNS = 14
 
