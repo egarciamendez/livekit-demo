@@ -462,7 +462,10 @@ async def hang_up(session: AgentSession, goodbye: str) -> None:
     # Goodbye is fixed text owned by code, so it is always spoken before hanging up
     await session.say(goodbye, allow_interruptions=False).wait_for_playout()
     stop_console_audio()
-    job = get_job_context()
+    try:
+        job = get_job_context()
+    except RuntimeError:
+        return  # no LiveKit job: a text-only test session, nothing to hang up
     try:
         # Closing the room ends the SIP leg; in console mode the room is simulated
         await job.api.room.delete_room(api.DeleteRoomRequest(room=job.room.name))
@@ -473,9 +476,10 @@ async def hang_up(session: AgentSession, goodbye: str) -> None:
 
 
 class Voicemail(Agent):
-    def __init__(self) -> None:
+    def __init__(self, chat_ctx: llm.ChatContext | None = None) -> None:
+        """`chat_ctx` starts the agent mid-call (tests); a real call starts empty."""
         self.register = "u"  # form of address; switches to "je" for good once the caller is informal
-        super().__init__(instructions=self._current_instructions())
+        super().__init__(instructions=self._current_instructions(), chat_ctx=chat_ctx)
         self.user_turns = 0
         self.finished = False
         # The noted message, held until finish; saved on shutdown too, so a caller hanging up after
