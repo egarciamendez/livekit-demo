@@ -39,9 +39,7 @@ async def entrypoint(ctx: JobContext) -> None:
         conn_options=SessionConnectOptions(
             llm_conn_options=APIConnectOptions(max_retry=2, retry_interval=0.0, timeout=4.0),
         ),
-        tts=elevenlabs.TTS(
-            model="eleven_v4_turbo", language="nl", voice_id="7bUjekA3fJWJxU5oaRYK"
-        ),  # set voice_id for a Dutch voice
+        tts=elevenlabs.TTS(model="eleven_v4_turbo", language="nl", voice_id=os.environ["ELEVEN_VOICE_ID"]),
         vad=vad,
         # A caller silent this long gets asked whether they are still there (or, after "nog iets?", is done);
         # see Voicemail.on_silence
