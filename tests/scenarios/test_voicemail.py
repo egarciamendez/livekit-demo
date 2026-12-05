@@ -186,9 +186,9 @@ async def test_reaction_takes_no_side_and_a_remark_after_it_is_acknowledged(call
     assert not JUDGEMENT.search(spoken(first)), spoken(first)
     second = await c.say("Uhm, mmm, nou ja, het is maar net wat je smaak is, toch?")
     said = spoken(second)
-    if "finish" in tool_calls(second):
+    if c.agent.finished:  # by finish, or by a second note_message (5 Dec: that one left the line silent)
         assert "zet ik er ook bij" in said, said
         [record] = c.saved()
         assert record.get("aanvulling", "").startswith("Het is maar net"), record
     else:
-        assert "?" in said and not JUDGEMENT.search(said), said  # asked once more whether anything else
+        assert "?" in said and not JUDGEMENT.search(said), (said, tool_calls(second))  # asked once more

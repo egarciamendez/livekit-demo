@@ -102,9 +102,15 @@ class Voicemail(VoicemailCall):
         if self.finished:
             return
         if self.pending is not None:
-            # Already noted. The model sometimes calls note_message again next to finish; the caller would hear the
-            # reaction and "nog iets?" twice, and their answer would be swallowed into the message
-            logger.warning("note_message genegeerd: bericht is al genoteerd")
+            # Already noted. In the same turn (next to finish) a second call is ignored: the caller would hear the
+            # reaction and "nog iets?" twice. After the caller answered "nog iets?" it is that answer as the model
+            # read it, more to add: wrap up with it. Ignoring it left the line silent.
+            added_since = self._transcript()[self.turns_at_note :]
+            if not added_since:
+                logger.warning("note_message genegeerd: bericht is al genoteerd")
+                return
+            logger.warning("note_message na 'nog iets?': afgerond, met het antwoord als aanvulling")
+            await self.finish_call(ctx.session, clean_speech(" ".join(added_since), self.lang))
             return
         number = normalize_phone(telefoonnummer)
         if problem := phone_problem(number, self.lang):
