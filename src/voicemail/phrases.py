@@ -20,6 +20,7 @@ REGISTERS = {
             '- Noem de naam van de beller niet in je antwoorden (dus niet "Fijn, Willem"): een voornaam past niet bij\n'
             '  "u", en meneer of mevrouw kun je niet weten. Alleen bij het voorlezen ter controle noem je de naam.'
         ),
+        "added": "Dat zet ik er ook bij.",
         "goodbye": "Dank u wel, uw bericht is genoteerd. We bellen u zo snel mogelijk terug. Tot ziens.",
         "ask_anything_else": "Wilt u verder nog iets doorgeven?",
         "goodbye_silent": "Ik hoor u helaas niet meer. Belt u gerust nog eens. Tot ziens.",
@@ -42,6 +43,7 @@ REGISTERS = {
         ),
         # Next to the caller's turn on every reply once informal (see Voicemail.code_note)
         "note": 'Spreek de beller aan met "je" en "jij", niet met "u" of "uw".',
+        "added": "Dat zet ik er ook bij.",
         "goodbye": "Dank je wel, je bericht is genoteerd. We bellen je zo snel mogelijk terug. Dag!",
         "ask_anything_else": "Wil je verder nog iets doorgeven?",
         "goodbye_silent": "Ik hoor je helaas niet meer. Bel gerust nog eens. Dag!",

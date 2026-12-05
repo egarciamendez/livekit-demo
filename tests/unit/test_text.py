@@ -33,6 +33,12 @@ class TestCleanSpeech:
     def test_leaves_normal_words_alone(self):
         assert clean_speech("Hummus en ehbo-doos", NL) == "Hummus en ehbo-doos"
 
+    def test_drops_humming(self):
+        # 5 Dec: saved as "Mmm, nou ja, het is maar net wat je smaak is, toch?"
+        assert clean_speech("Uhm, mmm, nou ja, het is maar net wat je smaak is, toch?", NL) == (
+            "Het is maar net wat je smaak is, toch?"
+        )
+
     def test_drops_reply_opener(self):
         # 4 Dec: saved as "Ja gewoon even terugbellen."
         assert clean_speech("Ja, uh, gewoon even terugbellen.", NL) == "Gewoon even terugbellen."

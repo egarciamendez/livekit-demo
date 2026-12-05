@@ -59,7 +59,7 @@ NL = Locale(
         template="{letter} van {word}",
     ),
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
-    hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
+    hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+|m{2,})(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:ja|jawel|nou|oké|ok|okay|hoor)\b[,.!]?\s*)+", re.IGNORECASE),
     # Absolute no-gos in a reaction, whatever the classifier says: a model judges the rest (voicemail.signals)
     advice=re.compile(

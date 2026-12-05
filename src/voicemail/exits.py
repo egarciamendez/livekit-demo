@@ -148,7 +148,10 @@ class VoicemailCall(VoiceAgent):
             return
         self.finished = True
         self.save_pending(aanvulling)
-        await hang_up(session, acknowledgement + self.phrase("goodbye"))
+        # Whatever the caller added after "nog iets?" (even a remark or a question) is heard: without this the
+        # goodbye came straight after it, and felt like being cut off
+        added = self.phrase("added") + " " if aanvulling.strip() else ""
+        await hang_up(session, added + acknowledgement + self.phrase("goodbye"))
 
     def save_pending(self, aanvulling: str = "") -> None:
         """Write the noted message once; safe to call again (finish, silence, shutdown)."""

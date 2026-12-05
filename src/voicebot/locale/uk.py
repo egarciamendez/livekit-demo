@@ -80,7 +80,7 @@ UK = Locale(
         template="{letter} for {word}",
     ),
     # A filler sound with the commas around it: "we have, er, a leak" becomes "we have a leak"
-    hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+r+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
+    hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+r+m*|hm+|m{2,})(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:yes|yeah|yep|well|ok|okay|right|so)\b[,.!]?\s*)+", re.IGNORECASE),
     # Absolute no-gos in a reaction, whatever the classifier says: a model judges the rest
     advice=re.compile(

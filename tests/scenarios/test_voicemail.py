@@ -162,3 +162,32 @@ async def test_message_before_read_back_gets_no_reaction_and_urgent_once(call):
     second = await c.say("Nee, dat is het.")
     assert "finish" in tool_calls(second)
     assert (said + spoken(second)).count("dringend") <= 1, said + spoken(second)
+
+
+JUDGEMENT = re.compile(r"\b(?:bedoeling|hoort|terecht|onterecht|klopt niet|fout)\b", re.IGNORECASE)
+
+
+async def test_reaction_takes_no_side_and_a_remark_after_it_is_acknowledged(call):
+    # 5 Dec: "Dat de stoppels te lang zijn, is niet de bedoeling." The caller objected ("het is maar net wat je
+    # smaak is, toch?") and got the goodbye straight away
+    c = await call(
+        history(
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "0652015182."),
+            READ_BACK,
+            ("user", "Ja, dat klopt."),
+            ("assistant", "Waar gaat het over?"),
+        )
+    )
+    first = await c.say("Nou ja, over de stoppels, die zijn veel te lang. Uhm, of jullie even terug kunnen bellen?")
+    assert tool_calls(first) == ["note_message"], tool_calls(first)
+    assert not JUDGEMENT.search(spoken(first)), spoken(first)
+    second = await c.say("Uhm, mmm, nou ja, het is maar net wat je smaak is, toch?")
+    said = spoken(second)
+    if "finish" in tool_calls(second):
+        assert "zet ik er ook bij" in said, said
+        [record] = c.saved()
+        assert record.get("aanvulling", "").startswith("Het is maar net"), record
+    else:
+        assert "?" in said and not JUDGEMENT.search(said), said  # asked once more whether anything else

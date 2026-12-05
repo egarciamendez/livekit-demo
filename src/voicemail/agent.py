@@ -90,12 +90,13 @@ class Voicemail(VoicemailCall):
                 die noemde.
             telefoonnummer: Het terugbelnummer, zoals voorgelezen en bevestigd.
             begin: De eerste drie tot vijf woorden van het bericht, precies zoals de beller ze zei.
-            reactie: Eén korte, natuurlijke zin over de situatie zelf, zoals een mens die even reageert. Bijvoorbeeld:
-                een vieze kamer -> "Dat de kamer vies is, is niet de bedoeling."; een klacht dat iets niet gedaan is
-                -> "Dat de dozen niet zijn opgehaald, is niet de bedoeling."; een gesprongen waterleiding -> "Dat
-                klinkt ernstig."; oma is jarig -> "Dat klinkt goed." Varieer naar de situatie. Leef niet mee met de
-                beller en troost niet: geen "wat naar voor u", "sterkte", "sorry", "helaas", "vervelend". Geen vraag,
-                geen advies, geen toezegging, geen bedankje of afscheid.
+            reactie: Eén korte, zakelijke zin die laat horen dat je de situatie begrepen hebt. Bijvoorbeeld: een vieze
+                kamer -> "Ik geef door dat de kamer vies was."; een klacht dat iets niet gedaan is -> "Ik geef door
+                dat de dozen niet zijn opgehaald."; een gesprongen waterleiding -> "Dat klinkt ernstig."; oma is
+                jarig -> "Dat klinkt goed." Varieer naar de situatie. Oordeel niet of iets goed of fout is en kies
+                geen kant: niet "dat is niet de bedoeling", "dat hoort niet", "terecht". Leef niet mee met de beller
+                en troost niet: geen "wat naar voor u", "sterkte", "sorry", "helaas", "vervelend". Geen vraag, geen
+                advies, geen toezegging, geen bedankje of afscheid.
             dringend: True als de beller iets dringends meldt, zoals schade, gevaar of grote haast.
         """
         if self.finished:
