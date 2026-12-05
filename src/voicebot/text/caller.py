@@ -4,11 +4,26 @@ import re
 
 from voicebot.locale import Locale
 
+# A word (letters, with an apostrophe inside: "z'n"). Two or three words repeated right away are a stutter; one
+# word only when a comma separates them ("z'n, z'n"): "dat dat" is often just Dutch ("ik weet dat dat klopt")
+_WORD = r"[^\W\d_]+(?:['’][^\W\d_]+)*"
+_REPEAT_WORDS = re.compile(rf"\b({_WORD}(?:[\s,]+{_WORD}){{1,2}})(?:[\s,]+\1\b)+", re.IGNORECASE)
+_REPEAT_WORD = re.compile(rf"\b({_WORD})(?:\s*,\s*\1\b)+", re.IGNORECASE)
+# A broken-off start of the next word: "d-dat"
+_FALSE_START = re.compile(r"\b([^\W\d_]{1,2})-(?=\1)", re.IGNORECASE)
+
+
+def without_stutter(text: str) -> str:
+    """Words said twice in a row once ("ik had, ik had hem" -> "ik had hem"), no false starts ("d-dat" -> "dat").
+    Digits are left alone: a repeated digit is part of a number."""
+    return _REPEAT_WORD.sub(r"\1", _REPEAT_WORDS.sub(r"\1", _FALSE_START.sub("", text)))
+
 
 def clean_speech(text: str, lang: Locale) -> str:
-    """The caller's words as a message: without filler sounds ("uh", "uhm", "eh") and without the "ja," or "nou,"
-    that opens a reply, sentences starting with a capital."""
+    """The caller's words as a message: without filler sounds ("uh", "uhm", "eh"), stutters, and the "ja," or
+    "nou," that opens a reply; sentences starting with a capital."""
     text = re.sub(r"\s+", " ", lang.hesitation.sub("", text)).strip(" ,")
+    text = without_stutter(text)
     text = lang.lead_in.sub("", text)
     text = re.sub(r"\s+([,.?!])", r"\1", text)
     return re.sub(r"(^|[.?!]\s+)(\w)", lambda m: m.group(1) + m.group(2).upper(), text)

@@ -147,7 +147,7 @@ class VoiceAgent(Agent):
             return
         self.llm_failures = 0
         tool_call = any(isinstance(c, llm.ChatChunk) and c.delta and c.delta.tool_calls for c in rest)
-        say = "" if tool_call else spoken_reply(text, self.lang.fillers.phrases)
+        say = "" if tool_call else spoken_reply(text, self.lang.fillers.phrases, self.lang.names.honorifics)
         if text.strip() and say != text.strip():
             logger.info("LLM text adjusted for speech: {!r} -> {!r}", text, say)
         if say:

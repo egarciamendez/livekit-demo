@@ -2,8 +2,8 @@
 
 from voicebot.locale.nl import NL
 from voicebot.signals import Classifier
-from voicebot.text.caller import clean_speech, ends_with, message_from
-from voicebot.text.replies import spoken_reply, without_fillers
+from voicebot.text.caller import clean_speech, ends_with, message_from, without_stutter
+from voicebot.text.replies import spoken_reply, without_address, without_fillers
 from voicebot.text.safety import safe_reaction
 from voicemail.signals import REACTION
 
@@ -32,6 +32,20 @@ class TestCleanSpeech:
 
     def test_leaves_normal_words_alone(self):
         assert clean_speech("Hummus en ehbo-doos", NL) == "Hummus en ehbo-doos"
+
+    def test_drops_stutters(self):
+        # 5 Dec: saved as "... en ik had ik had hem verwacht vanmiddag"
+        assert clean_speech("Die is er nog niet en ik had, uh, ik had hem verwacht.", NL) == (
+            "Die is er nog niet en ik had hem verwacht."
+        )
+        assert without_stutter("Ja, dat is, ja, d-dat klopt.") == "Ja, dat is, ja, dat klopt."
+        assert without_stutter("met Jan Jansen, z'n, z'n") == "met Jan Jansen, z'n"
+        assert without_stutter("het is het is het is kapot") == "het is kapot"
+
+    def test_keeps_repeated_digits_and_different_words(self):
+        assert without_stutter("06 12 12 34 56") == "06 12 12 34 56"
+        assert without_stutter("de deur en de deurbel") == "de deur en de deurbel"
+        assert without_stutter("Ik weet dat dat klopt.") == "Ik weet dat dat klopt."  # grammatical, not a stutter
 
     def test_drops_humming(self):
         # 5 Dec: saved as "Mmm, nou ja, het is maar net wat je smaak is, toch?"
@@ -123,3 +137,23 @@ class TestSafeReaction:
 
     async def test_too_long_is_dropped(self):
         assert await safe_reaction("Dat " * 30, NL, AdviceWhen()) == ""
+
+
+class TestWithoutAddress:
+    HONORIFICS = NL.names.honorifics
+
+    def test_honorific_with_name_is_dropped(self):
+        # 5 Dec: "En uw telefoonnummer, meneer Jansen?" — a guess at the caller's gender
+        assert without_address("En uw telefoonnummer, meneer Jansen?", self.HONORIFICS) == "En uw telefoonnummer?"
+        assert without_address("Dank u, mevrouw van der Berg.", self.HONORIFICS) == "Dank u."
+        assert without_address("Mevrouw Bakker, wat is uw nummer?", self.HONORIFICS) == "Wat is uw nummer?"
+        assert without_address("Prima, meneer.", self.HONORIFICS) == "Prima."
+
+    def test_read_back_and_other_words_stay(self):
+        read_back = "Even controleren: mevrouw Bakker, op 0652015182. Klopt dat?"
+        assert without_address(read_back, self.HONORIFICS) == read_back
+        assert without_address("En uw telefoonnummer?", self.HONORIFICS) == "En uw telefoonnummer?"
+
+    def test_in_the_whole_reply(self):
+        reply = "Goed, meneer Jansen. En uw telefoonnummer?"
+        assert spoken_reply(reply, honorifics=self.HONORIFICS) == "Goed. En uw telefoonnummer?"
