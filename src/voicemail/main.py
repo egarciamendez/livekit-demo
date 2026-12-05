@@ -4,10 +4,9 @@ import asyncio
 import os
 from pathlib import Path
 
-from livekit.agents import AgentServer, APIConnectOptions, JobContext, UserStateChangedEvent
+from livekit.agents import AgentServer, APIConnectOptions, JobContext, UserStateChangedEvent, inference
 from livekit.agents.voice.agent_session import AgentSession, SessionConnectOptions
 from livekit.plugins import elevenlabs, openai, silero
-from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
 from voicebot.logs import log_to_file
 from voicemail.agent import Voicemail
@@ -53,7 +52,9 @@ async def entrypoint(ctx: JobContext) -> None:
         # see Voicemail.on_silence
         user_away_timeout=8.0,
         turn_handling={
-            "turn_detection": MultilingualModel(),
+            # The local audio model (v1-mini, Dutch supported): without a version it picks LiveKit Cloud's model in
+            # dev/console mode, which needs LiveKit Cloud credentials we don't have
+            "turn_detection": inference.TurnDetector(version="v1-mini"),
             # Callers pause halfway through a phone number; give the turn detector room before it cuts them off
             "endpointing": {"max_delay": 5.0},
             # A single word ("ja", "hè", or a phantom "Ja." the STT hears right after a turn) doesn't cut the
