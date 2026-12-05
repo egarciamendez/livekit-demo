@@ -78,5 +78,7 @@ async def with_filler(
         if nxt is not None and not nxt.done():
             nxt.cancel()
             await asyncio.gather(nxt, return_exceptions=True)
-        if hasattr(source, "aclose"):
-            await source.aclose()
+        # An async generator (the usual source) is closed, so the LLM request behind it stops too
+        aclose = getattr(source, "aclose", None)
+        if aclose is not None:
+            await aclose()

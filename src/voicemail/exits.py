@@ -2,6 +2,7 @@
 message, saving a noted message. The conversation and the tools are in agent.py."""
 
 import asyncio
+from collections.abc import Mapping
 
 from livekit.agents import AgentSession, StopResponse, ToolError, llm
 from livekit.agents.voice import SpeechHandle
@@ -63,14 +64,14 @@ class VoicemailCall(VoiceAgent):
         """Everything the caller said, in order."""
         return [line for line in user_lines(self.chat_ctx) if line]
 
-    def _write(self, fields: dict[str, object], transcript: list[str] | None = None) -> None:
+    def _write(self, fields: Mapping[str, object], transcript: list[str] | None = None) -> None:
         """Save a record. The name gets its particles in the local case: "Bill Van Asperen" -> "Bill van Asperen"."""
         if isinstance(naam := fields.get("naam"), str):
             fields = {**fields, "naam": self.lang.names.tidy(naam)}
         store.append(fields, self._transcript() if transcript is None else transcript)
 
     async def end_incomplete(
-        self, session: AgentSession, fields: dict[str, object], goodbye: str, transcript: list[str] | None = None
+        self, session: AgentSession, fields: Mapping[str, object], goodbye: str, transcript: list[str] | None = None
     ) -> None:
         """End a call without a complete message: save what is known (plus the transcript) and say `goodbye`."""
         self.finished = True
