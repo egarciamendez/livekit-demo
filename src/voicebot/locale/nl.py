@@ -1,20 +1,63 @@
-"""Dutch."""
+"""Dutch, in the Netherlands."""
 
 import re
 
 from voicebot.locale.base import Fillers, Locale
+from voicebot.locale.formats import (
+    AddressFormat,
+    DateFormat,
+    NameFormat,
+    NumberFormat,
+    PhoneFormat,
+    Postcode,
+    SpellingAlphabet,
+)
 
 NL = Locale(
     code="nl",
+    region="NL",
     digits=("nul", "één", "twee", "drie", "vier", "vijf", "zes", "zeven", "acht", "negen"),
     plus_word="plus",
     digit_aliases={"een": "1"},
     ambiguous_digit_words=re.compile(r"\been\b", re.IGNORECASE),
-    country_code="31",
-    # 0 or +31/0031, then 9 digits
-    phone_national=re.compile(r"^(?:0|(?:\+|00)31)[1-9]\d{8}$"),
-    trunk_prefix="0",
-    national_length=10,
+    numbers=NumberFormat(decimal=",", thousands=".", currency_symbol="€", symbol_first=True, symbol_space=True),
+    dates=DateFormat(
+        months=(
+            "januari", "februari", "maart", "april", "mei", "juni",
+            "juli", "augustus", "september", "oktober", "november", "december",
+        ),
+        weekdays=("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
+        numeric="{d:02}-{m:02}-{y}",
+        long="{weekday} {d} {month} {y}",
+        clock_24h=True,
+        timezone="Europe/Amsterdam",
+    ),
+    phone=PhoneFormat(
+        country_code="31",
+        # 0 or +31/0031, then 9 digits
+        national=re.compile(r"^(?:0|(?:\+|00)31)[1-9]\d{8}$"),
+        trunk_prefix="0",
+        national_length=10,
+        emergency=("112",),
+        # Read in pairs (the default): "nul zes, vijf twee, ..."
+    ),
+    # 4 digits (not starting with 0), 2 letters; SA, SD and SS are not used
+    postcode=Postcode(valid=re.compile(r"[1-9]\d{3} (?!SA|SD|SS)[A-Z]{2}"), example="1234 AB", space_at=4),
+    # PostNL: two spaces between postcode and city
+    address=AddressFormat(lines=("{street} {house_number}{addition}", "{postcode}  {city}")),
+    names=NameFormat(
+        particles=("van", "de", "der", "den", "het", "'t", "te", "ten", "ter", "op", "in", "aan", "uit", "bij", "onder"),
+        honorifics=("meneer", "mevrouw"),
+    ),
+    spelling=SpellingAlphabet(
+        words={
+            "A": "Anton", "B": "Bernard", "C": "Cornelis", "D": "Dirk", "E": "Eduard", "F": "Ferdinand",
+            "G": "Gerard", "H": "Hendrik", "I": "Izaak", "J": "Johan", "K": "Karel", "L": "Lodewijk", "M": "Maria",
+            "N": "Nico", "O": "Otto", "P": "Pieter", "Q": "Quirinus", "R": "Richard", "S": "Simon", "T": "Teunis",
+            "U": "Utrecht", "V": "Victor", "W": "Willem", "X": "Xantippe", "Y": "Ypsilon", "Z": "Zacharias",
+        },
+        template="{letter} van {word}",
+    ),
     # A filler sound with the commas around it: "hebben, uh, lekkage" becomes "hebben lekkage"
     hesitation=re.compile(r"(?:,\s*)?(?<!\w)(?:u+h+m*|u+m+|e+h+m*|hm+)(?!\w)[,.]?", re.IGNORECASE),
     lead_in=re.compile(r"^(?:(?:ja|jawel|nou|oké|ok|okay|hoor)\b[,.!]?\s*)+", re.IGNORECASE),

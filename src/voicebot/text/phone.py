@@ -13,13 +13,20 @@ def normalize_phone(raw: str) -> str:
 
 
 def spoken_digits(text: str, lang: Locale) -> str:
-    """All digits in a line, in order, including digits said as words ("nul zes" -> "06")."""
+    """All digits in a line, in order, including digits said as words ("nul zes" -> "06", "double seven" -> "77")."""
     words = lang.digit_words
-    return "".join(
-        token if token.isdigit() else words[token]
-        for token in re.findall(r"\d+|[^\W\d_]+", text.lower())
-        if token.isdigit() or token in words
-    )
+    out, repeat = [], 1
+    for token in re.findall(r"\d+|[^\W\d_]+", text.lower()):
+        if token in lang.digit_repeats:
+            repeat = lang.digit_repeats[token]
+            continue
+        digits = token if token.isdigit() else words.get(token)
+        if digits is None:
+            repeat = 1
+            continue
+        out.append(digits[0] * repeat + digits[1:])
+        repeat = 1
+    return "".join(out)
 
 
 def number_note(text: str, lang: Locale) -> str:
@@ -42,13 +49,13 @@ def number_note(text: str, lang: Locale) -> str:
 def number_fault(number: str, lang: Locale) -> str:
     """The note template for what is wrong with an invalid number: the more specific, the better the model's
     answer. With only "not valid" it still read the number back as if it were fine."""
-    if number.startswith(("+", "00")) or not lang.national_length:
+    if number.startswith(("+", "00")) or not lang.phone.national_length:
         return lang.number_count
-    if not number.startswith(lang.trunk_prefix):
+    if not number.startswith(lang.phone.trunk_prefix):
         return lang.number_prefix or lang.number_count
-    if len(number) < lang.national_length:
+    if len(number) < lang.phone.national_length:
         return lang.number_short or lang.number_count
-    if len(number) > lang.national_length:
+    if len(number) > lang.phone.national_length:
         return lang.number_long or lang.number_count
     return lang.number_count
 
@@ -56,7 +63,7 @@ def number_fault(number: str, lang: Locale) -> str:
 def contains_number(text: str, number: str, lang: Locale) -> bool:
     """Whether `text` says phone number `number`, in digits or words, national or with the country code."""
     digits = spoken_digits(text, lang)
-    cc = lang.country_code
+    cc = lang.phone.country_code
     if not cc:
         return normalize_phone(number).lstrip("+") in digits
     national = re.sub(rf"^(?:\+|00){cc}", "0", number)
@@ -65,6 +72,6 @@ def contains_number(text: str, number: str, lang: Locale) -> bool:
 
 def phone_problem(number: str, lang: Locale) -> str | None:
     """Return a hint for the LLM if the number can't be right, else None."""
-    if lang.phone_national.match(number) or PHONE_INTL.match(number):
+    if lang.phone.national.match(number) or PHONE_INTL.match(number):
         return None
     return lang.phone_invalid.format(number=number, count=sum(c.isdigit() for c in number))

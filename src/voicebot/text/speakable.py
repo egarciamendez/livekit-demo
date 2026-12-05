@@ -18,13 +18,20 @@ TRAILING = re.compile(r"\+?[\d \-.]*$")
 
 
 def spell_number(raw: str, lang: Locale) -> str:
-    """Read digits in pairs, the way a phone number is read back: "nul zes, vijf twee, ...".
-    An odd count ends in a group of three, so no digit is left on its own."""
-    digits = [lang.digits[int(c)] for c in raw if c.isdigit()]
-    groups = [digits[i : i + 2] for i in range(0, len(digits), 2)]
-    if len(groups) > 1 and len(groups[-1]) == 1:
-        last = groups.pop()
-        groups[-1].extend(last)
+    """Read digits the way a phone number is read back: in the country's groups for that kind of number
+    ("oh seven seven oh oh, nine oh oh, ..." in the UK), otherwise in pairs ("nul zes, vijf twee, ...").
+    An odd count in pairs ends in a group of three, so no digit is left on its own."""
+    numerals = "".join(c for c in raw if c.isdigit())
+    digits = [lang.digits[int(c)] for c in numerals]
+    sizes = None if raw.startswith("+") else lang.phone.groups_for(numerals)
+    if sizes:
+        starts = [sum(sizes[:i]) for i in range(len(sizes))]
+        groups = [digits[start : start + size] for start, size in zip(starts, sizes, strict=True)]
+    else:
+        groups = [digits[i : i + 2] for i in range(0, len(digits), 2)]
+        if len(groups) > 1 and len(groups[-1]) == 1:
+            last = groups.pop()
+            groups[-1].extend(last)
     spoken = ", ".join(" ".join(g) for g in groups)
     return f"{lang.plus_word} {spoken}" if raw.startswith("+") else spoken
 

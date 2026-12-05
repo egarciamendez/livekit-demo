@@ -1,7 +1,23 @@
-"""What a language pack holds. The generic code never contains words of a language; it gets them from a Locale."""
+"""What a language pack holds. The generic code never contains words of a language; it gets them from a Locale.
+
+A Locale is one language in one country (Dutch in the Netherlands, English in the UK): the words the code says and
+listens for, and how that country writes and says numbers, dates, phone numbers, postcodes, addresses and names
+(see formats.py).
+"""
 
 import re
 from dataclasses import dataclass, field
+
+from voicebot.locale.formats import (
+    NEVER,
+    AddressFormat,
+    DateFormat,
+    NameFormat,
+    NumberFormat,
+    PhoneFormat,
+    Postcode,
+    SpellingAlphabet,
+)
 
 
 @dataclass(frozen=True)
@@ -15,25 +31,33 @@ class Fillers:
 
 @dataclass(frozen=True)
 class Locale:
-    code: str  # language code for STT and TTS, e.g. "nl"
+    code: str  # language code for STT and TTS, e.g. "nl", "en"
+    region: str  # country, ISO 3166 alpha-2: "NL", "GB"
 
-    # --- Numbers ---------------------------------------------------------------------------------------------
+    # --- Digits, as said and heard ---------------------------------------------------------------------------
     digits: tuple[str, ...]  # how 0-9 are read aloud
     plus_word: str  # how a leading + is read aloud
     # Other words that mean a digit when a caller says a number; "een" in Dutch is also the article
     digit_aliases: dict[str, str] = field(default_factory=dict)
     # Words that are a digit only sometimes: ignored when counting the digits of a number the caller gave
-    ambiguous_digit_words: re.Pattern = re.compile(r"(?!)")
-    country_code: str = ""  # e.g. "31"; national numbers start with a 0 instead
-    phone_national: re.Pattern = re.compile(r"(?!)")  # a complete national number, separators removed
-    trunk_prefix: str = "0"  # a national number starts with this
-    national_length: int = 0  # digits in a national number, trunk prefix included; 0 = no fixed length
+    ambiguous_digit_words: re.Pattern = NEVER
+    # Words that repeat the next digit: "double seven" -> 77
+    digit_repeats: dict[str, int] = field(default_factory=dict)
+
+    # --- How the country writes things ---------------------------------------------------------------------------
+    numbers: NumberFormat = field(default_factory=NumberFormat)
+    dates: DateFormat = field(default_factory=DateFormat)
+    phone: PhoneFormat = field(default_factory=PhoneFormat)
+    postcode: Postcode = field(default_factory=Postcode)
+    address: AddressFormat = field(default_factory=AddressFormat)
+    names: NameFormat = field(default_factory=NameFormat)
+    spelling: SpellingAlphabet = field(default_factory=SpellingAlphabet)
 
     # --- What the caller's words signal ------------------------------------------------------------------------
-    hesitation: re.Pattern = re.compile(r"(?!)")  # "uh", "uhm", with the commas around them
+    hesitation: re.Pattern = NEVER  # "uh", "uhm", with the commas around them
     # Words that open a reply rather than the message: "ja", "nou", "oké" (only stripped at the very start)
-    lead_in: re.Pattern = re.compile(r"(?!)")
-    advice: re.Pattern = re.compile(r"(?!)")  # absolute no-gos (calls, promises): never spoken by the agent
+    lead_in: re.Pattern = NEVER
+    advice: re.Pattern = NEVER  # absolute no-gos (calls, promises): never spoken by the agent
 
     fillers: Fillers = Fillers("", "", "")
 
@@ -45,6 +69,11 @@ class Locale:
     number_short: str = ""  # {count}, {digits}: a digit or more missing
     number_long: str = ""  # {count}, {digits}: a digit or more too many
     number_prefix: str = ""  # {count}, {digits}: doesn't start with the trunk prefix or a country code
+
+    @property
+    def tag(self) -> str:
+        """BCP 47 language tag: "nl-NL", "en-GB"."""
+        return f"{self.code}-{self.region}"
 
     @property
     def digit_words(self) -> dict[str, str]:
