@@ -79,4 +79,7 @@ class TestNumberNote:
 
     def test_nothing_without_digits(self):
         assert number_note("Ik heb een vraag.", NL) == ""
+        # 5 Dec: a correction about digits got "a phone number starts with 0"
+        correction = "Nee, die één in dat telefoonnummer, die laatste één, die moet eraf en er moet een één na de eerste nul."
+        assert number_note(correction, NL) == ""
         assert number_note("", NL) == ""

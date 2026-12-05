@@ -5,6 +5,8 @@ import re
 from voicebot.locale import Locale
 
 # International: + or 00, then 8-15 digits. National formats come from the Locale.
+# A caller turn with fewer digits than this gets no note: it talks about a number rather than giving one
+MIN_NUMBER_DIGITS = 6
 PHONE_INTL = re.compile(r"^(?:\+|00)[1-9]\d{7,14}$")
 
 
@@ -38,7 +40,9 @@ def number_note(text: str, lang: Locale) -> str:
     sometimes a digit (Dutch "een": usually the article).
     """
     digits = spoken_digits(lang.ambiguous_digit_words.sub(" ", text), lang)
-    if len(digits) < 3:
+    # Fewer digits is no attempt at a number but talk about one: "die laatste één moet na de eerste nul" counted as
+    # "1110", and the note made the model say a phone number starts with 0
+    if len(digits) < MIN_NUMBER_DIGITS:
         return ""
     number = "+" + digits if re.search(r"\+\s*\d", text) else digits
     if phone_problem(number, lang) is None:
