@@ -21,10 +21,14 @@ server = AgentServer()
 async def entrypoint(ctx: JobContext) -> None:
     log_to_file(LOG_FILE)
     vad = silero.VAD.load()
+    agent = Voicemail()
+    # Speech in and out in the language of the agent's language pack, so recognition, voice and the word lists the
+    # code listens for always agree
+    language = agent.lang.code
     session = AgentSession(
         stt=elevenlabs.STT(
-            model="scribe_v3_live",
-            language_code="nl",
+            model=os.environ["ELEVEN_STT_MODEL"],
+            language_code=language,
             # Scribe closes a segment when it predicts the caller is done (context, not just silence), so a pause
             # halfway through a phone number does not cut them off. The default ('manual') waits for the local
             # VAD, which sometimes misses soft speech; the turn then stalls until the caller speaks again.
@@ -41,7 +45,7 @@ async def entrypoint(ctx: JobContext) -> None:
         ),
         tts=elevenlabs.TTS(
             model=os.environ["ELEVEN_TTS_MODEL"],
-            language=os.environ["ELEVEN_TTS_LANGUAGE"],
+            language=language,
             voice_id=os.environ["ELEVEN_VOICE_ID"],
         ),
         vad=vad,
@@ -57,7 +61,6 @@ async def entrypoint(ctx: JobContext) -> None:
             "interruption": {"min_words": 2},
         },
     )
-    agent = Voicemail()
 
     @session.on("user_state_changed")
     def on_user_state(ev: UserStateChangedEvent) -> None:
