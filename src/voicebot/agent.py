@@ -51,6 +51,10 @@ class VoiceAgent(Agent):
         """A note from code about the caller's last turn (facts the model gets wrong itself), or ""."""
         return ""
 
+    def polish_reply(self, text: str) -> str:
+        """A last change to the model's reply before it is spoken (and kept in the history). Default: none."""
+        return text
+
     def on_llm_failure(self, chat_ctx: llm.ChatContext, failures: int) -> str:
         """The LLM gave no answer, retries included; `failures` in a row. Returns what code says instead ("" for
         nothing); may also end the call. Without this the line goes dead: the caller hears nothing at all.
@@ -147,7 +151,11 @@ class VoiceAgent(Agent):
             return
         self.llm_failures = 0
         tool_call = any(isinstance(c, llm.ChatChunk) and c.delta and c.delta.tool_calls for c in rest)
-        say = "" if tool_call else spoken_reply(text, self.lang.fillers.phrases, self.lang.names.honorifics)
+        say = (
+            ""
+            if tool_call
+            else self.polish_reply(spoken_reply(text, self.lang.fillers.phrases, self.lang.names.honorifics))
+        )
         if text.strip() and say != text.strip():
             logger.info("LLM text adjusted for speech: {!r} -> {!r}", text, say)
         if say:

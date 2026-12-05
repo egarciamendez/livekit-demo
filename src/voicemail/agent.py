@@ -11,6 +11,7 @@ from voicebot.locale.nl import NL
 from voicebot.signals import Classifier
 from voicebot.text.caller import clean_speech, ends_with, message_from
 from voicebot.text.phone import contains_number, normalize_phone, number_note, phone_problem
+from voicebot.text.replies import without_vocative_name
 from voicebot.text.safety import safe_reaction
 from voicemail.exits import VoicemailCall
 from voicemail.phrases import (
@@ -50,6 +51,11 @@ class Voicemail(VoicemailCall):
     def instructions_for(self, chat_ctx: llm.ChatContext) -> str:
         self.follow_register(chat_ctx)
         return self._current_instructions()
+
+    def polish_reply(self, text: str) -> str:
+        """On "u", no name in the reply: the prompt says so, the model didn't hold to it ("En uw telefoonnummer, Jan
+        Jansen?"). On "je" the first name is allowed."""
+        return without_vocative_name(text) if self.register == "u" else text
 
     def code_note(self, chat_ctx: llm.ChatContext) -> str:
         """The number check on the caller's last turn, and the form of address: the model keeps the "u" of its own

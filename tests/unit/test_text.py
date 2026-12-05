@@ -3,7 +3,7 @@
 from voicebot.locale.nl import NL
 from voicebot.signals import Classifier
 from voicebot.text.caller import clean_speech, ends_with, message_from, without_stutter
-from voicebot.text.replies import spoken_reply, without_address, without_fillers
+from voicebot.text.replies import spoken_reply, without_address, without_fillers, without_vocative_name
 from voicebot.text.safety import safe_reaction
 from voicemail.signals import REACTION
 
@@ -157,3 +157,29 @@ class TestWithoutAddress:
     def test_in_the_whole_reply(self):
         reply = "Goed, meneer Jansen. En uw telefoonnummer?"
         assert spoken_reply(reply, honorifics=self.HONORIFICS) == "Goed. En uw telefoonnummer?"
+
+
+class TestWithoutVocativeName:
+    def test_name_at_the_end_is_dropped(self):
+        # 5 Dec, still on "u": "En uw telefoonnummer, Jan Jansen?"
+        assert without_vocative_name("En uw telefoonnummer, Jan Jansen?") == "En uw telefoonnummer?"
+        assert without_vocative_name("Prima, Willem van Asperen. Waar gaat het over?") == "Prima. Waar gaat het over?"
+        assert without_vocative_name("Waar gaat het over, Jan?") == "Waar gaat het over?"
+
+    def test_read_back_and_plain_words_stay(self):
+        for text in (
+            "Even controleren: Jan Jansen, op 0652015182. Klopt dat?",
+            "Even controleren: 0652015182, Jan Jansen. Klopt dat?",
+            "Goed, en uw telefoonnummer?",
+            "Woont u in Den Haag?",
+        ):
+            assert without_vocative_name(text) == text
+
+
+def test_polish_reply_only_on_u():
+    from voicemail.agent import Voicemail
+
+    agent = Voicemail()
+    assert agent.polish_reply("Waar gaat het over, Jan?") == "Waar gaat het over?"
+    agent.register = "je"
+    assert agent.polish_reply("Waar gaat het over, Jan?") == "Waar gaat het over, Jan?"
