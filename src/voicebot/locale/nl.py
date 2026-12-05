@@ -67,9 +67,8 @@ NL = Locale(
         r"komt er|er komt|komen eraan|we komen|wij komen|beloof\w*|vandaag nog|zo snel mogelijk|zo spoedig)\b",
         re.IGNORECASE,
     ),
-    # Bracketed text is an ElevenLabs audio tag (delivery instruction, not read aloud); picked by ear on
-    # eleven_v4_turbo
-    fillers=Fillers(question="[thinking] Hmm, even kijken…", long_turn="[thoughtfully] Hmhm.", default="Hmhm."),
+    # Picked by ear on eleven_v4_turbo (scripts/filler_samples.py)
+    fillers=Fillers(("Een moment.", "Even kijken.", "Ogenblikje.")),
     note_wrapper="[Notitie van de code, niet van de beller: {note}]",
     phone_invalid=(
         "Het nummer '{number}' is geen geldig telefoonnummer ({count} cijfers; een Nederlands nummer heeft er 10, "

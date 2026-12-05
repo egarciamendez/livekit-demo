@@ -22,11 +22,10 @@ from voicebot.locale.formats import (
 
 @dataclass(frozen=True)
 class Fillers:
-    """Filler sounds spoken while the LLM is slow, by what the caller just said."""
+    """Short phrases spoken while the LLM is slow ("Een moment."), picked at random, never the same twice in a row.
+    Calm and neutral: a "hmhm" sounded like agreeing, an "uhm" like hesitating."""
 
-    question: str  # the caller asked something
-    long_turn: str  # the caller told a story
-    default: str
+    phrases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -59,7 +58,7 @@ class Locale:
     lead_in: re.Pattern = NEVER
     advice: re.Pattern = NEVER  # absolute no-gos (calls, promises): never spoken by the agent
 
-    fillers: Fillers = Fillers("", "", "")
+    fillers: Fillers = field(default_factory=Fillers)
 
     # --- Notes from code to the model (format fields in braces) -------------------------------------------------
     note_wrapper: str = "[{note}]"  # around a note added to the caller's turn, so the model knows who said it

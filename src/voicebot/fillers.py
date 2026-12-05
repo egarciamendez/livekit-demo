@@ -1,6 +1,7 @@
-"""Filler sounds ("Hmhm.") while the LLM is slow, so the caller knows the line is still open."""
+"""Filler phrases ("Een moment.") while the LLM is slow, so the caller knows the line is still open."""
 
 import asyncio
+import random
 from collections.abc import AsyncIterator, Callable
 
 from livekit.agents import llm
@@ -8,28 +9,25 @@ from livekit.agents.types import FlushSentinel
 
 from voicebot.locale import Locale
 
-# Filler sounds: when the LLM has produced nothing audible after FILLER_AFTER seconds, a filler is spoken first, so
-# the caller knows the line is still open. Spoken by the same TTS voice, as its own short speech segment. Which one
-# depends on what the caller just said (see choose_filler); the sounds themselves come from the Locale. Only for a
+# Fillers: when the LLM has produced nothing audible after FILLER_AFTER seconds, a short phrase ("Een moment.") is
+# spoken first, so the caller knows the line is still open. Spoken by the same TTS voice, as its own short speech
+# segment; the phrases come from the Locale. Only for a
 # real outlier, and never two caller turns in a row: with a slow endpoint, a filler on every reply sounds like a tic.
 FILLER_AFTER = 2.5
 
 
-def choose_filler(chat_ctx: llm.ChatContext, lang: Locale, closing: bool | None = None) -> str | None:
-    """The filler that fits what the caller just said, or None when a filler would sound odd: the agent speaks
-    first (nothing new from the caller), or the caller is wrapping up (`closing`; None = not known)."""
+def choose_filler(
+    chat_ctx: llm.ChatContext, lang: Locale, closing: bool | None = None, avoid: str | None = None
+) -> str | None:
+    """A filler phrase, or None when one would sound odd: the agent speaks first (nothing new from the caller), or
+    the caller is wrapping up (`closing`; None = not known). Picked at random, not `avoid` (the previous one)."""
     last = chat_ctx.items[-1] if chat_ctx.items else None
     if not isinstance(last, llm.ChatMessage) or last.role != "user":
         return None
-    text = (last.text_content or "").strip()
-    if not text or closing:
+    if not (last.text_content or "").strip() or closing:
         return None
-    # A long turn first: a story that ends in "Oké?" is still a story, not a question
-    if len(text.split()) >= 12:
-        return lang.fillers.long_turn
-    if text.endswith("?"):
-        return lang.fillers.question
-    return lang.fillers.default
+    options = [p for p in lang.fillers.phrases if p != avoid] or list(lang.fillers.phrases)
+    return random.choice(options) if options else None
 
 
 def _audible(chunk: object) -> bool:

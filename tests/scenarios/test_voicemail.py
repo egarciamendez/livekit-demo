@@ -158,7 +158,8 @@ async def test_message_before_read_back_gets_no_reaction_and_urgent_once(call):
     first = await c.say("Ja, dat klopt.")
     assert tool_calls(first) == ["note_message"], tool_calls(first)
     said = spoken(first)
-    assert without_fillers(said).startswith(("Ik zet erbij", "Wilt u")), said  # a slow LLM gets "Hmhm." first
+    # a slow LLM gets a filler first
+    assert without_fillers(said, NL.fillers.phrases).startswith(("Ik zet erbij", "Wilt u")), said
     second = await c.say("Nee, dat is het.")
     assert "finish" in tool_calls(second)
     assert (said + spoken(second)).count("dringend") <= 1, said + spoken(second)

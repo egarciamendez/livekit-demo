@@ -12,7 +12,7 @@ def user_lines(chat_ctx: llm.ChatContext) -> list[str]:
     ]
 
 
-def last_exchange(chat_ctx: llm.ChatContext) -> tuple[str, str]:
+def last_exchange(chat_ctx: llm.ChatContext, fillers: tuple[str, ...] = ()) -> tuple[str, str]:
     """The agent's last line and what the caller said after it (consecutive caller turns joined): the caller's
     newest words and what they respond to. ("", "") when the caller hasn't spoken since the agent did."""
     caller: list[str] = []
@@ -22,11 +22,14 @@ def last_exchange(chat_ctx: llm.ChatContext) -> tuple[str, str]:
         if item.role == "user":
             caller.insert(0, (item.text_content or "").strip())
         elif item.role == "assistant":
-            return (without_fillers(item.text_content or "") if caller else "", " ".join(t for t in caller if t))
+            return (
+                without_fillers(item.text_content or "", fillers) if caller else "",
+                " ".join(t for t in caller if t),
+            )
     return "", " ".join(t for t in caller if t)
 
 
-def exchanges(chat_ctx: llm.ChatContext) -> list[tuple[str, str]]:
+def exchanges(chat_ctx: llm.ChatContext, fillers: tuple[str, ...] = ()) -> list[tuple[str, str]]:
     """Every (agent line, what the caller said after it) in the call, as last_exchange gives them turn by turn."""
     found: list[tuple[str, str]] = []
     agent, caller = "", []
@@ -36,7 +39,7 @@ def exchanges(chat_ctx: llm.ChatContext) -> list[tuple[str, str]]:
         if item.role == "assistant":
             if caller:
                 found.append((agent, " ".join(caller)))
-            agent, caller = without_fillers(item.text_content or ""), []
+            agent, caller = without_fillers(item.text_content or "", fillers), []
         elif item.role == "user" and (item.text_content or "").strip():
             caller.append((item.text_content or "").strip())
     if caller:
@@ -44,7 +47,7 @@ def exchanges(chat_ctx: llm.ChatContext) -> list[tuple[str, str]]:
     return found
 
 
-def clean_history(chat_ctx: llm.ChatContext) -> llm.ChatContext:
+def clean_history(chat_ctx: llm.ChatContext, fillers: tuple[str, ...] = ()) -> llm.ChatContext:
     """A copy of the chat history without the filler sounds and audio tags in the agent's own lines.
 
     Fillers are spoken as part of a reply, so they land in the history; a model that sees them copies them into
@@ -54,7 +57,7 @@ def clean_history(chat_ctx: llm.ChatContext) -> llm.ChatContext:
     items: list[llm.ChatItem] = []
     for item in ctx.items:
         if isinstance(item, llm.ChatMessage) and item.role == "assistant":
-            content = [without_fillers(part) if isinstance(part, str) else part for part in item.content]
+            content = [without_fillers(part, fillers) if isinstance(part, str) else part for part in item.content]
             item = item.model_copy(update={"content": content})
         items.append(item)
     ctx.items = items

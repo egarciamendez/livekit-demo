@@ -89,8 +89,8 @@ UK = Locale(
         r"as soon as possible|asap|straight away)\b",
         re.IGNORECASE,
     ),
-    # Bracketed text is an ElevenLabs audio tag (delivery instruction, not read aloud); not yet tried by ear in English
-    fillers=Fillers(question="[thinking] Hmm, let me see…", long_turn="[thoughtfully] Mm-hmm.", default="Mm-hmm."),
+    # The Dutch choices in English; not yet tried by ear
+    fillers=Fillers(("One moment.", "Let me see.", "Just a moment.")),
     note_wrapper="[Note from the code, not from the caller: {note}]",
     phone_invalid=(
         "The number '{number}' is not a valid phone number ({count} digits; a UK number has 11, starting with 0). "

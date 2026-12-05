@@ -54,7 +54,7 @@ class VoicemailCall(VoiceAgent):
         """
         if self.register != "u":
             return
-        for context, text in exchanges(chat_ctx):
+        for context, text in exchanges(chat_ctx, self.lang.fillers.phrases):
             if self.signal_for("informal", text, context):
                 self.register = "je"
                 logger.info("aanspreekvorm: je (beller: {!r})", text)

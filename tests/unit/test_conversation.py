@@ -55,15 +55,16 @@ class TestRegister:
 
 
 class TestChooseFiller:
-    def test_by_what_the_caller_said(self):
-        assert choose_filler(ctx(("user", "Wat was mijn nummer?")), NL) == NL.fillers.question
-        assert choose_filler(ctx(("user", "Ja, klopt.")), NL) == NL.fillers.default
-        story = "de kamer was vies toen we terugkwamen, overal modder en zand en de dozen stonden er nog. Oké?"
-        assert choose_filler(ctx(("user", story)), NL) == NL.fillers.long_turn
+    def test_one_of_the_phrases_never_the_same_twice(self):
+        chat = ctx(("user", "Wat was mijn nummer?"))
+        assert choose_filler(chat, NL) in NL.fillers.phrases
+        for previous in NL.fillers.phrases:
+            for _ in range(20):
+                assert choose_filler(chat, NL, avoid=previous) != previous
 
     def test_none_when_wrapping_up_or_agent_speaks_first(self):
         assert choose_filler(ctx(("user", "Nee hoor, doei.")), NL, closing=True) is None
-        assert choose_filler(ctx(("user", "Nee hoor, doei.")), NL, closing=None) == NL.fillers.default
+        assert choose_filler(ctx(("user", "Nee hoor, doei.")), NL, closing=None) in NL.fillers.phrases
         assert choose_filler(ctx(("user", "Jan."), ("assistant", "En uw nummer?")), NL) is None
         assert choose_filler(llm.ChatContext(), NL) is None
 
@@ -97,6 +98,16 @@ class TestWithFiller:
     async def test_no_filler_given(self):
         out = [c async for c in with_filler(self.source(0.05), None, after=0.01)]
         assert out == ["Prima."]
+
+
+def test_clean_history_drops_the_filler_phrases():
+    # A filler is spoken as part of the reply, so it lands in the history; the model would copy it
+    cleaned = clean_history(ctx(("assistant", "Een moment. Even kijken. En uw nummer?")), NL.fillers.phrases)
+    assert [item.text_content for item in cleaned.items] == ["En uw nummer?"]
+    assert last_exchange(ctx(("assistant", "Ogenblikje. Klopt dat?"), ("user", "Ja.")), NL.fillers.phrases) == (
+        "Klopt dat?",
+        "Ja.",
+    )
 
 
 def test_clean_history_cleans_only_agent_lines():

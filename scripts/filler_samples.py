@@ -1,7 +1,7 @@
 """Speak filler candidates with the agent's own voice, to compare them by ear.
 
-Each candidate is synthesized on its own, the way the agent speaks a filler (a separate short segment), twice: the
-voice varies from take to take. The files go to logs/filler_samples/ (not committed).
+Each candidate is synthesized on its own, the way the agent speaks a filler (a separate short segment); raise
+TAKES to hear how the voice varies from take to take. The files go to logs/filler_samples/ (not committed).
 
     uv run --env-file .env.local scripts/filler_samples.py              # the built-in candidates
     uv run --env-file .env.local scripts/filler_samples.py "Uhm…" "Eh…"  # your own
@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 OUT = Path("logs/filler_samples")
-TAKES = 2
+TAKES = 1
 
 CANDIDATES = [
     # The current ones, for comparison

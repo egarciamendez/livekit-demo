@@ -40,6 +40,7 @@ class VoiceAgent(Agent):
         self.base_instructions = instructions
         self.lang = lang  # the caller's language: words the code listens for, filler sounds, digit words
         self.filler_turn = -10  # the caller turn whose reply last got a filler sound
+        self.last_filler: str | None = None  # never the same filler twice in a row
         self.llm_failures = 0  # LLM calls in a row that failed, retries included
 
     def instructions_for(self, chat_ctx: llm.ChatContext) -> str:
@@ -60,7 +61,7 @@ class VoiceAgent(Agent):
     def caller_signal(self, name: str, chat_ctx: llm.ChatContext | None = None) -> bool | None:
         """The answer to question `name` about the caller's newest words, if it is already there; None otherwise.
         `chat_ctx`: the conversation to look at (default: the agent's own)."""
-        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
+        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx, self.lang.fillers.phrases)
         return self.signal_for(name, text, context)
 
     def signal_for(self, name: str, text: str, context: str) -> bool | None:
@@ -75,7 +76,7 @@ class VoiceAgent(Agent):
         self, name: str, within: float, chat_ctx: llm.ChatContext | None = None
     ) -> bool | None:
         """Like caller_signal, waiting at most `within` seconds for the answer."""
-        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx)
+        context, text = last_exchange(self.chat_ctx if chat_ctx is None else chat_ctx, self.lang.fillers.phrases)
         for classifier in self.signals:
             if classifier.asks(name) and text:
                 answers = await classifier.get(text, context, within)
@@ -90,7 +91,7 @@ class VoiceAgent(Agent):
         turn = sum(1 for item in chat_ctx.items if isinstance(item, llm.ChatMessage) and item.role == "user")
         # The caller's newest words are classified next to the reply; a filler, chosen only when it is due, can use
         # the answer. The question is started here: a preemptive reply comes before on_user_turn_completed.
-        context, text = last_exchange(chat_ctx)
+        context, text = last_exchange(chat_ctx, self.lang.fillers.phrases)
         if text:
             for classifier in self.signals:
                 classifier.start(text, context)
@@ -98,9 +99,10 @@ class VoiceAgent(Agent):
         def filler() -> str | None:
             if self.filler_turn == turn - 1:
                 return None
-            sound = choose_filler(chat_ctx, self.lang, closing=self.caller_signal("closing", chat_ctx))
+            closing = self.caller_signal("closing", chat_ctx)
+            sound = choose_filler(chat_ctx, self.lang, closing=closing, avoid=self.last_filler)
             if sound:
-                self.filler_turn = turn
+                self.filler_turn, self.last_filler = turn, sound
             return sound
 
         async for chunk in with_filler(self._spoken_reply(chat_ctx, tools, model_settings), filler):
@@ -120,7 +122,7 @@ class VoiceAgent(Agent):
         """
         text = ""
         rest: list[llm.ChatChunk | str | FlushSentinel] = []
-        history = clean_history(chat_ctx)
+        history = clean_history(chat_ctx, self.lang.fillers.phrases)
         # Instructions are rebuilt on every call (they may depend on the conversation so far)
         set_instructions(history, instructions=self.instructions_for(chat_ctx), add_if_missing=False)
         # Code's notes go right next to the caller's words: at the end of the long system prompt the model overlooked
@@ -145,7 +147,7 @@ class VoiceAgent(Agent):
             return
         self.llm_failures = 0
         tool_call = any(isinstance(c, llm.ChatChunk) and c.delta and c.delta.tool_calls for c in rest)
-        say = "" if tool_call else spoken_reply(text)
+        say = "" if tool_call else spoken_reply(text, self.lang.fillers.phrases)
         if text.strip() and say != text.strip():
             logger.info("LLM text adjusted for speech: {!r} -> {!r}", text, say)
         if say:
