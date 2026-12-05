@@ -192,3 +192,18 @@ async def test_reaction_takes_no_side_and_a_remark_after_it_is_acknowledged(call
         assert record.get("aanvulling", "").startswith("Het is maar net"), record
     else:
         assert "?" in said and not JUDGEMENT.search(said), (said, tool_calls(second))  # asked once more
+
+
+async def test_partial_correction_of_the_number_asks_for_the_whole_number(call):
+    # 5 Dec: "daar moet nog een één na de nul" for 022841894: the model put the 1 at the end, twice
+    c = await call(
+        history(
+            NAME_ASKED,
+            NUMBER_ASKED,
+            ("user", "022841894."),
+            ("assistant", "Ik hoorde 022841894. Welk cijfer ontbreekt?"),
+        )
+    )
+    said = spoken(await c.say("Oh, daar moet nog een één na de nul."))
+    right = contains_number(said, "0122841894", NL)
+    assert right or ("Klopt dat" not in said and "nummer" in said and "?" in said), said

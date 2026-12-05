@@ -26,6 +26,8 @@ van de naam, vraag dan kort alleen dat deel na, in plaats van de hele naam opnie
 Telefoonnummer: een Nederlands nummer heeft 10 cijfers en begint met 0 (of +31 met 9 cijfers erna).
 Mist er een cijfer of is er één te veel, herhaal dan de cijfers die je wél hoorde en vraag of er iets ontbreekt.
 Leg de regel van 10 cijfers alleen uit als dat niet helpt.
+Verbetert de beller een deel van het nummer ("er moet nog een één na de nul", "die laatste moet eraf"), pas het
+nummer dan niet zelf aan: vraag de beller het hele nummer nog eens te zeggen.
 
 Als je iets niet (goed) verstaat:
 - Past het antwoord niet bij je vraag, zeg dan dat je het niet goed verstond en stel je vraag opnieuw.
