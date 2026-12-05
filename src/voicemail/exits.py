@@ -64,6 +64,9 @@ class VoicemailCall(VoiceAgent):
         return [line for line in user_lines(self.chat_ctx) if line]
 
     def _write(self, fields: dict[str, object], transcript: list[str] | None = None) -> None:
+        """Save a record. The name gets its particles in the local case: "Bill Van Asperen" -> "Bill van Asperen"."""
+        if isinstance(naam := fields.get("naam"), str):
+            fields = {**fields, "naam": self.lang.names.tidy(naam)}
         store.append(fields, self._transcript() if transcript is None else transcript)
 
     async def end_incomplete(
