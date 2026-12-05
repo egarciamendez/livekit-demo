@@ -21,6 +21,9 @@ from openai import AsyncOpenAI
 
 Answers = dict[str, bool]
 
+# A model call that fails faster than this is tried once more
+RETRY_WITHIN = 1.0
+
 
 @dataclass(frozen=True)
 class Signal:
@@ -83,19 +86,27 @@ class Classifier:
             self._client = AsyncOpenAI(max_retries=0, timeout=self.timeout)
         prompt = f"Responding to: {context}\nText: {text}" if context else f"Text: {text}"
         began = time.monotonic()
-        try:
-            response = await self._client.chat.completions.create(
-                model=self.model,
-                temperature=0,
-                max_tokens=120,
-                messages=[{"role": "system", "content": self.system}, {"role": "user", "content": prompt}],
-            )
-            answers = parse_answers(response.choices[0].message.content or "", self.signals)
-        except Exception as err:  # noqa: BLE001 - any failure is "no answer"; callers handle None
-            logger.warning("signals failed after {:.1f}s: {!r}", time.monotonic() - began, err)
-            return None
-        logger.info("signals {} in {:.1f}s for {!r}", answers, time.monotonic() - began, text)
-        return answers
+        for attempt in (1, 2):
+            try:
+                response = await self._client.chat.completions.create(
+                    model=self.model,
+                    temperature=0,
+                    max_tokens=120,
+                    messages=[{"role": "system", "content": self.system}, {"role": "user", "content": prompt}],
+                )
+                answers = parse_answers(response.choices[0].message.content or "", self.signals)
+            except Exception as err:  # noqa: BLE001 - any failure is "no answer"; callers handle None
+                elapsed = time.monotonic() - began
+                # A fast failure (a dropped connection) is tried once more; a slow one (a timeout) would only answer
+                # too late
+                if attempt == 1 and elapsed < RETRY_WITHIN:
+                    logger.warning("signals failed after {:.1f}s, trying again: {!r}", elapsed, err)
+                    continue
+                logger.warning("signals failed after {:.1f}s: {!r}", elapsed, err)
+                return None
+            logger.info("signals {} in {:.1f}s for {!r}", answers, time.monotonic() - began, text)
+            return answers
+        return None
 
 
 def parse_answers(reply: str, signals: tuple[Signal, ...]) -> Answers | None:
