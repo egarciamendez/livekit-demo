@@ -1,10 +1,11 @@
-"""Choosing the speech provider, and what the Voxtral STT tells the turn detector."""
+"""Choosing the speech provider, and what each provider is given: language, word hints, text it can speak."""
 
 import pytest
-from livekit.plugins import mistralai, silero
+from livekit.plugins import azure, mistralai, silero
 
 from voicebot.locale.nl import NL
-from voicemail.speech import _SentenceStream, complete_sentences, speech, speech_provider
+from voicemail.speech import speech, speech_provider
+from voicemail.speech.voxtral import _SentenceStream, complete_sentences
 
 
 @pytest.fixture
@@ -12,6 +13,14 @@ def voxtral_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPEECH_PROVIDER", "voxtral")
     monkeypatch.setenv("MISTRAL_API_KEY", "test")
     monkeypatch.setenv("MISTRAL_VOICE_ID", "voice_3145")
+
+
+@pytest.fixture
+def azure_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SPEECH_PROVIDER", "azure")
+    monkeypatch.setenv("AZURE_SPEECH_KEY", "test")
+    monkeypatch.setenv("AZURE_SPEECH_REGION", "westeurope")
+    monkeypatch.setenv("AZURE_VOICE", "nl-NL-FennaNeural")
 
 
 def test_unknown_provider_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,3 +73,26 @@ def test_voxtral_gets_whole_sentences(monkeypatch: pytest.MonkeyPatch) -> None:
         stream.push_text(token)
     stream.flush()
     assert sent == ["Ik geef door dat het dringend is.", " Wilt u verder nog iets doorgeven?", "<flush>"]
+
+
+def test_azure_hears_the_language_and_the_speech_hints(azure_env: None) -> None:
+    recognition, _ = speech(NL, silero.VAD.load())
+    assert isinstance(recognition, azure.STT)
+    # The full tag for Azure; the turn detector reads "nl" from it (and so uses its Dutch threshold)
+    assert recognition._config.language == ["nl-NL"]
+    assert recognition._config.language[0].language == "nl"
+    assert recognition._config.phrase_list == list(NL.speech_hints)
+
+
+def test_azure_voice_speaks_the_language(azure_env: None) -> None:
+    _, voice = speech(NL, silero.VAD.load())
+    assert voice._opts.voice == "nl-NL-FennaNeural"
+    assert voice._opts.language == "nl-NL"
+
+
+def test_azure_text_is_escaped_for_ssml(azure_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(azure.TTS, "synthesize", lambda self, text, **_: sent.append(text))
+    _, voice = speech(NL, silero.VAD.load())
+    voice.synthesize("Bel Jansen & Zn terug, <dringend>")
+    assert sent == ["Bel Jansen &amp; Zn terug, &lt;dringend&gt;"]

@@ -199,6 +199,35 @@ wheels = [
 ]
 
 [[package]]
+name = "azure-cognitiveservices-speech"
+version = "1.53.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "azure-core" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/41/4cd855384dbaf823c509ab4bea3d1fd5497837f1fd989b52837290c80163/azure_cognitiveservices_speech-1.53.1-py3-none-macosx_10_14_x86_64.whl", hash = "sha256:afe9e6859ebff6d6a9b303be02fbd1da1e64362baa60148b410b936ed1271a93", size = 3287379, upload-time = "2026-11-15T00:18:02.062Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/00/28ae087598b48270a883e2572102016e1641f784aff796ed43c099db4f35/azure_cognitiveservices_speech-1.53.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:6ca1a8a0a52937776203a7b1de6acb9eee213efe7375bb91844976e4467c5481", size = 3086283, upload-time = "2026-11-15T00:18:04.339Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/f7/1dd7fbbf5cf0365c3aaa7bb5ad45f67a4e52c467a844f5cbc5ce70c304cc/azure_cognitiveservices_speech-1.53.1-py3-none-manylinux1_x86_64.whl", hash = "sha256:64b6b4ea96646066dfb53b56e50ce8229ac6d22e8e188a73827ccb50136d2a78", size = 2692185, upload-time = "2026-11-15T00:18:06.439Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/ac/3f67ec66a86dab31b7c95fbfa45449d1300a9ef33d67279510d0c0fdeb34/azure_cognitiveservices_speech-1.53.1-py3-none-manylinux2014_aarch64.whl", hash = "sha256:51d437cf90f7f838e494111e391c2e6fd35b5be3d3020b13f0edf5932b617236", size = 2653103, upload-time = "2026-11-15T00:18:08.191Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/a7/8a8d6639680a71f916211d12ff7e6c6396dfa8ae10e2abf329e892a3cfaa/azure_cognitiveservices_speech-1.53.1-py3-none-win_amd64.whl", hash = "sha256:9322a366001f9a353ee46bf498daf4768129f2b1dcf77866ffaae28c3a64b140", size = 2490540, upload-time = "2026-11-15T00:18:10.075Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/8d/b4669f46c370ec2efa0a92bc3e1b0efe6acfff0c630e70b44edeb9a4dcf9/azure_cognitiveservices_speech-1.53.1-py3-none-win_arm64.whl", hash = "sha256:7aea6e52fa828c2e0991a682c6f601a543b72bf4f35adfff00971bcf8d651418", size = 2318233, upload-time = "2026-11-15T00:18:12.251Z" },
+]
+
+[[package]]
+name = "azure-core"
+version = "1.41.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a6/f3/b416179e408990df5db0d516283022dde0f5d0111d98c1a848e41853e81c/azure_core-1.41.0.tar.gz", hash = "sha256:f46ff5dfcd230f25cf1c19e8a34b8dc08a337b2503e268bb600a16c00db8ad5a", size = 381042, upload-time = "2026-05-07T23:30:54.302Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/db/325c6d7312d2200251c52323878281045aaffcb5586612296484e4280eaa/azure_core-1.41.0-py3-none-any.whl", hash = "sha256:522b4011e8180b1a3dcd2024396a4e7fe9ac37fb8597db47163d230b5efe892d", size = 220920, upload-time = "2026-05-07T23:30:56.357Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -698,6 +727,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+azure = [
+    { name = "livekit-plugins-azure" },
+]
 codecs = [
     { name = "numpy" },
 ]
@@ -760,7 +792,7 @@ name = "livekit-hello-world"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "livekit-agents", extra = ["deepgram", "elevenlabs", "mistralai", "openai", "silero"] },
+    { name = "livekit-agents", extra = ["azure", "deepgram", "elevenlabs", "mistralai", "openai", "silero"] },
     { name = "livekit-api" },
     { name = "loguru" },
 ]
@@ -773,7 +805,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "livekit-agents", extras = ["deepgram", "elevenlabs", "mistralai", "openai", "silero"], specifier = ">=1.9.0" },
+    { name = "livekit-agents", extras = ["azure", "deepgram", "elevenlabs", "mistralai", "openai", "silero"], specifier = ">=1.9.0" },
     { name = "livekit-api", specifier = ">=1.2.3" },
     { name = "loguru", specifier = ">=0.8.0" },
 ]
@@ -799,6 +831,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/30/64/1aa0f0604424f1d0c644cf36bbd30393ab22d6ed046920e4566071ae21d3/livekit_local_inference-0.3.2-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1fe0a34db884b17f4ff2cef060fa00f7eeaddd1a902f5e6424bdef13eb754e44", size = 94277936, upload-time = "2026-11-17T06:51:23.169Z" },
     { url = "https://files.pythonhosted.org/packages/e2/80/b9221bbd516a86e59c20da9f00d8c2f83625a2b945175657fc4ddcec84c9/livekit_local_inference-0.3.2-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7a98afccb5cb140aa8f549023baf9049ef02cead4554a9490172e8cd261c29eb", size = 94343022, upload-time = "2026-11-17T06:51:34.091Z" },
     { url = "https://files.pythonhosted.org/packages/99/00/99c87db5dfb053479d1a379e557fa75edb944bee6ac06e854b16cc8b4a33/livekit_local_inference-0.3.2-cp315-cp315-win_amd64.whl", hash = "sha256:69dddaf40146a7d331e756e08ec57f8d2ef268c85b8eda0e9abdd086f0890cc8", size = 94546151, upload-time = "2026-11-17T06:51:42.432Z" },
+]
+
+[[package]]
+name = "livekit-plugins-azure"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "azure-cognitiveservices-speech" },
+    { name = "httpx2" },
+    { name = "livekit-agents", extra = ["openai"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7e/80/53e0ba2ee90688121e8992c68ac872b3572f3140f7be3a3934c024279ee6/livekit_plugins_azure-1.9.0.tar.gz", hash = "sha256:a7a721dac49c3d9404fe19156aa08fb535165f50a63da08c4cf0bae4b0af06bb", size = 32801, upload-time = "2026-11-25T18:30:31.251Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/d4/b34203aaa853ec3aebbd7e8439ac191e76f44b506a1b9f685773f40dcd5a/livekit_plugins_azure-1.9.0-py3-none-any.whl", hash = "sha256:21e47f8b3cf8438812d30941ea992d6250970d6cc03a261859d50f44e7f9f232", size = 36620, upload-time = "2026-11-25T18:30:30.061Z" },
 ]
 
 [[package]]

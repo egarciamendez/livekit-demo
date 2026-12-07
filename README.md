@@ -36,13 +36,14 @@ See `.env.example` for every setting.
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Only for `dev` / `start`, not for `console` |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL` | The LLM, on any OpenAI-compatible endpoint (OVHcloud AI Endpoints by default) |
 | `SIGNAL_MODEL` | Fast model for the yes/no checks (goodbye, form of address, advice); default `LLM_MODEL` |
-| `SPEECH_PROVIDER` | `elevenlabs` (default) or `voxtral` (Mistral): who does speech in and out |
+| `SPEECH_PROVIDER` | `elevenlabs` (default), `voxtral` (Mistral) or `azure`: who does speech in and out |
 | `ELEVEN_*` | ElevenLabs key, STT and TTS models, voice |
 | `MISTRAL_*` | Mistral key, STT and TTS models, voice |
+| `AZURE_*` | Azure AI Speech key and region, voice |
 
 ### Speech providers
 
-`SPEECH_PROVIDER` picks STT and TTS together (`src/voicemail/speech.py`). The language always comes from the agent's
+`SPEECH_PROVIDER` picks STT and TTS together (`src/voicemail/speech/`, one module per provider). The language always comes from the agent's
 language pack (`src/voicebot/locale`), so recognition, voice and the word lists the code listens for agree.
 
 - **ElevenLabs**: Scribe for STT, which predicts the end of a turn itself; `eleven_v4_turbo` for TTS. The faster
@@ -53,8 +54,14 @@ language pack (`src/voicebot/locale`), so recognition, voice and the word lists 
   passed as context bias. Transcripts take about 1.2–1.8 s after the caller stops. The TTS gets the reply one
   whole sentence at a time: fed word by word, the ends of sentences sounded flat. It starts speaking about 1 s
   after the first sentence is in.
+- **Azure**: Azure AI Speech, key and region in `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`. STT gets the full
+  language tag (`nl-NL`) and the language pack's `speech_hints` as its phrase list; Azure closes each segment after
+  500 ms of silence and the turn detector decides whether the turn is over. TTS takes a neural voice
+  (`AZURE_VOICE`, e.g. `nl-NL-FennaNeural`) that must match the language pack. Azure TTS doesn't stream, so LiveKit
+  hands it the reply one sentence at a time. The text is XML-escaped first: the plugin puts it into SSML as it is,
+  and a reply with `&` in it would not be spoken. Not yet tested on a live call.
 
-Turn detection is LiveKit's local `v1-mini` model and barge-in is plain VAD for both providers: nothing goes to
+Turn detection is LiveKit's local `v1-mini` model and barge-in is plain VAD for every provider: nothing goes to
 LiveKit Cloud.
 
 ## How a call goes
@@ -77,7 +84,7 @@ detector takes for unfinished ends the turn at once instead of after the 5 s max
 | Path | What |
 |---|---|
 | `src/agent.py` | Entry point |
-| `src/voicemail/` | The voicemail: worker setup (`main.py`), speech providers (`speech.py`), agent and tools, prompt (`prompts/nl.md`), fixed phrases, message store |
+| `src/voicemail/` | The voicemail: worker setup (`main.py`), speech providers (`speech/`), agent and tools, prompt (`prompts/nl.md`), fixed phrases, message store |
 | `src/voicebot/` | Generic voice-agent parts: speakable replies, fillers while the LLM is slow, yes/no signals, turn handling, language packs (`locale/`) |
 | `scripts/filler_samples.py` | Speak filler candidates with the ElevenLabs voice, to compare them by ear |
 | `tests/unit/` | Fast tests, no network |

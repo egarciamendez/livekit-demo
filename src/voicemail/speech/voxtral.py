@@ -1,6 +1,4 @@
-"""Speech in and out (STT and TTS), from the provider SPEECH_PROVIDER names: "elevenlabs" (default) or "voxtral"
-(Mistral). Each provider reads its own settings from the environment; the language comes from the agent's
-language pack, so recognition, voice and the word lists the code listens for always agree."""
+"""Mistral Voxtral speech: realtime transcription for STT, a Voxtral voice for TTS (MISTRAL_* settings)."""
 
 import os
 import re
@@ -8,48 +6,12 @@ import re
 from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, stt, tts, vad
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
 from livekit.agents.utils import is_given
-from livekit.plugins import elevenlabs, mistralai
+from livekit.plugins import mistralai
 
 from voicebot.locale import Locale
 
-PROVIDERS = ("elevenlabs", "voxtral")
-
 # The end of a sentence, once the next word has begun: "zit. Wilt" (not "3.5", nor "zit." before more arrives)
 SENTENCE_END = re.compile(r"[.!?…]+(?=\s)")
-
-
-def speech_provider() -> str:
-    """The provider SPEECH_PROVIDER names; an unknown name stops the worker rather than guess."""
-    provider = os.environ.get("SPEECH_PROVIDER", "elevenlabs").strip().lower()
-    if provider not in PROVIDERS:
-        raise ValueError(f"SPEECH_PROVIDER={provider!r}; use one of {', '.join(PROVIDERS)}")
-    return provider
-
-
-def speech(lang: Locale, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
-    """STT and TTS of the chosen provider, in the language of `lang`."""
-    if speech_provider() == "voxtral":
-        return _voxtral(lang, vad_model)
-    return _elevenlabs(lang.code, vad_model)
-
-
-def _elevenlabs(language: str, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
-    recognition = elevenlabs.STT(
-        model=os.environ["ELEVEN_STT_MODEL"],
-        language_code=language,
-        # Scribe closes a segment when it predicts the caller is done (context, not just silence), so a pause
-        # halfway through a phone number does not cut them off. The default ('manual') waits for the local
-        # VAD, which sometimes misses soft speech; the turn then stalls until the caller speaks again.
-        commit_strategy="turn_prediction",
-        # Local VAD guards against Scribe's forced commits during long speech (~36 s)
-        vad=vad_model,
-    )
-    voice = elevenlabs.TTS(
-        model=os.environ["ELEVEN_TTS_MODEL"],
-        language=language,
-        voice_id=os.environ["ELEVEN_VOICE_ID"],
-    )
-    return recognition, voice
 
 
 class _VoxtralSTT(mistralai.STT):
@@ -103,7 +65,7 @@ class _VoxtralTTS(mistralai.TTS):
         return _SentenceStream(tts=self, conn_options=conn_options)
 
 
-def _voxtral(lang: Locale, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
+def voxtral(lang: Locale, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
     # Both read MISTRAL_API_KEY themselves
     recognition = _VoxtralSTT(
         model=os.environ.get("MISTRAL_STT_MODEL", "voxtral-mini-transcribe-realtime-3"),

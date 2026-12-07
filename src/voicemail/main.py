@@ -11,11 +11,14 @@ from livekit.plugins import openai, silero
 from voicebot.logs import log_to_file
 from voicebot.turns import end_turn_on_goodbye
 from voicemail.agent import Voicemail
-from voicemail.speech import speech
+from voicemail.speech import load_speech_plugin, speech
 
 LOG_FILE = Path("logs/agent.log")
 # Callers pause halfway through a phone number; give the turn detector room before it cuts them off
 MAX_DELAY = 5.0
+
+# Plugins register on import, and only on the main thread: the job's entrypoint runs elsewhere
+load_speech_plugin()
 
 server = AgentServer()
 
