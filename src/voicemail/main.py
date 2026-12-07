@@ -9,6 +9,7 @@ from livekit.agents.voice.agent_session import AgentSession, SessionConnectOptio
 from livekit.plugins import openai, silero
 
 from voicebot.logs import log_to_file
+from voicebot.turns import end_turn_on_goodbye
 from voicemail.agent import Voicemail
 from voicemail.speech import speech
 
@@ -51,6 +52,9 @@ async def entrypoint(ctx: JobContext) -> None:
             "interruption": {"mode": "vad", "min_words": 2},
         },
     )
+
+    # A goodbye the turn detector takes for unfinished doesn't wait the full MAX_DELAY
+    end_turn_on_goodbye(session, agent, MAX_DELAY)
 
     @session.on("user_state_changed")
     def on_user_state(ev: UserStateChangedEvent) -> None:
