@@ -50,7 +50,9 @@ language pack (`src/voicebot/locale`), so recognition, voice and the word lists 
 - **Voxtral**: `voxtral-mini-transcribe-realtime-3` and `voxtral-mini-tts-3`. Voxtral TTS has no language setting:
   the voice sets the language, so `MISTRAL_VOICE_ID` must match the language pack (`voice_3145`, Lotte, is the
   only Dutch voice). The local VAD closes each segment, and the language pack's `speech_hints` ("nul zes", …) are
-  passed as context bias. Transcripts take about 1.2–1.8 s after the caller stops.
+  passed as context bias. Transcripts take about 1.2–1.8 s after the caller stops. The TTS gets the reply one
+  whole sentence at a time: fed word by word, the ends of sentences sounded flat. It starts speaking about 1 s
+  after the first sentence is in.
 
 Turn detection is LiveKit's local `v1-mini` model and barge-in is plain VAD for both providers: nothing goes to
 LiveKit Cloud.

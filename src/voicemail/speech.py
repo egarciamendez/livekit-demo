@@ -3,6 +3,7 @@
 language pack, so recognition, voice and the word lists the code listens for always agree."""
 
 import os
+import re
 
 from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, stt, tts, vad
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
@@ -12,6 +13,9 @@ from livekit.plugins import elevenlabs, mistralai
 from voicebot.locale import Locale
 
 PROVIDERS = ("elevenlabs", "voxtral")
+
+# The end of a sentence, once the next word has begun: "zit. Wilt" (not "3.5", nor "zit." before more arrives)
+SENTENCE_END = re.compile(r"[.!?…]+(?=\s)")
 
 
 def speech_provider() -> str:
@@ -64,6 +68,41 @@ class _VoxtralSTT(mistralai.STT):
         return super().stream(language=language, conn_options=conn_options)
 
 
+def complete_sentences(text: str) -> tuple[str, str]:
+    """`text` split into its complete sentences and the rest: ("Goed. En wat is uw", ...) -> ("Goed.", " En wat
+    is uw"). ("", text) when no sentence has ended yet."""
+    ends = list(SENTENCE_END.finditer(text))
+    if not ends:
+        return "", text
+    cut = ends[-1].end()
+    return text[:cut], text[cut:]
+
+
+class _SentenceStream(mistralai.tts.SynthesizeStream):
+    """Voxtral's realtime stream, fed whole sentences only. Fed word by word (as the LLM writes), Voxtral starts
+    speaking before it sees where the sentence ends, and the ends of sentences sounded flat: no fall at the end.
+    Listening tests (7 Dec) picked a whole sentence at once every time over word by word."""
+
+    _held = ""  # text of a sentence that hasn't ended yet
+
+    def push_text(self, token: str) -> None:
+        ready, self._held = complete_sentences(self._held + token)
+        if ready:
+            super().push_text(ready)
+
+    def flush(self) -> None:
+        # The end of the reply, or of a filler: whatever is held is all there is of that sentence
+        if self._held:
+            super().push_text(self._held)
+            self._held = ""
+        super().flush()
+
+
+class _VoxtralTTS(mistralai.TTS):
+    def stream(self, *, conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS) -> tts.SynthesizeStream:
+        return _SentenceStream(tts=self, conn_options=conn_options)
+
+
 def _voxtral(lang: Locale, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
     # Both read MISTRAL_API_KEY themselves
     recognition = _VoxtralSTT(
@@ -76,12 +115,12 @@ def _voxtral(lang: Locale, vad_model: vad.VAD) -> tuple[stt.STT, tts.TTS]:
         # replaces) waited 1.8-3.3 s before each final transcript, on top of the turn detector.
         vad=vad_model,
     )
-    voice = mistralai.TTS(
+    voice = _VoxtralTTS(
         model=os.environ.get("MISTRAL_TTS_MODEL", "voxtral-mini-tts-3"),
         # Voxtral has no language setting: the voice sets the language, so it must match the language pack
         # (voice_3145 "Lotte" for nl)
         voice=os.environ["MISTRAL_VOICE_ID"],
-        # Speak while the LLM is still writing, instead of one request per finished sentence
+        # Realtime: one open connection, sentence by sentence (_SentenceStream) while the LLM is still writing
         use_realtime=True,
     )
     return recognition, voice
