@@ -207,3 +207,26 @@ async def test_partial_correction_of_the_number_asks_for_the_whole_number(call):
     said = spoken(await c.say("Oh, daar moet nog een één na de nul."))
     right = contains_number(said, "0122841894", NL)
     assert right or ("Klopt dat" not in said and "nummer" in said and "?" in said), said
+
+
+@pytest.mark.parametrize("request_only", ["Of u er terug wilt bellen?", "Of u er terug wilt bellen."])
+async def test_a_call_back_request_alone_is_the_message(call, request_only: str):
+    # 7 Dec: "Of u er terug wilt bellen?" was never noted (0 of 10): the model answered "ik bel zelf niet terug", or
+    # said the note_message instructions aloud ("Noteer het bericht, beginnend met de eerste drie tot vijf woorden")
+    c = await call(
+        history(
+            ("user", "Ja, met Willem van Asperen."),
+            ("assistant", "Goed. En wat is uw telefoonnummer?"),
+            ("user", "Nul zes, vijf twee, nul één, vijf één, acht twee."),
+            ("assistant", "Even controleren: Willem van Asperen, op 0652015182. Klopt dat?"),
+            ("user", "Ja, dat is allemaal goed."),
+            ("assistant", "Waar gaat het over?"),
+        )
+    )
+    result = await c.say(request_only)
+    assert tool_calls(result) == ["note_message"], (tool_calls(result), spoken(result))
+    assert "noteer" not in spoken(result).lower(), spoken(result)
+    result = await c.say("Nee, dat was het.")
+    assert "finish" in tool_calls(result)
+    [record] = c.saved()
+    assert "terug" in record["bericht"], record
