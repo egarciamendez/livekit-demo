@@ -6,12 +6,15 @@ from pathlib import Path
 
 from livekit.agents import AgentServer, APIConnectOptions, JobContext, UserStateChangedEvent, inference
 from livekit.agents.voice.agent_session import AgentSession, SessionConnectOptions
-from livekit.plugins import elevenlabs, openai, silero
+from livekit.plugins import openai, silero
 
 from voicebot.logs import log_to_file
 from voicemail.agent import Voicemail
+from voicemail.speech import speech
 
 LOG_FILE = Path("logs/agent.log")
+# Callers pause halfway through a phone number; give the turn detector room before it cuts them off
+MAX_DELAY = 5.0
 
 server = AgentServer()
 
@@ -21,20 +24,10 @@ async def entrypoint(ctx: JobContext) -> None:
     log_to_file(LOG_FILE)
     vad = silero.VAD.load()
     agent = Voicemail()
-    # Speech in and out in the language of the agent's language pack, so recognition, voice and the word lists the
-    # code listens for always agree
-    language = agent.lang.code
+    # Speech in and out in the language of the agent's language pack (SPEECH_PROVIDER picks ElevenLabs or Voxtral)
+    recognition, voice = speech(agent.lang, vad)
     session = AgentSession(
-        stt=elevenlabs.STT(
-            model=os.environ["ELEVEN_STT_MODEL"],
-            language_code=language,
-            # Scribe closes a segment when it predicts the caller is done (context, not just silence), so a pause
-            # halfway through a phone number does not cut them off. The default ('manual') waits for the local
-            # VAD, which sometimes misses soft speech; the turn then stalls until the caller speaks again.
-            commit_strategy="turn_prediction",
-            # Local VAD guards against Scribe's forced commits during long speech (~36 s)
-            vad=vad,
-        ),
+        stt=recognition,
         # Qwen on vLLM: OPENAI_BASE_URL=http://<gpu-host>:8000/v1, OPENAI_API_KEY=EMPTY, LLM_MODEL=qwen
         llm=openai.LLM(model=os.environ["LLM_MODEL"], temperature=0.3),
         # A hung LLM request is retried after 4 s of silence from the endpoint, at once, instead of after LiveKit's
@@ -42,11 +35,7 @@ async def entrypoint(ctx: JobContext) -> None:
         conn_options=SessionConnectOptions(
             llm_conn_options=APIConnectOptions(max_retry=2, retry_interval=0.0, timeout=4.0),
         ),
-        tts=elevenlabs.TTS(
-            model=os.environ["ELEVEN_TTS_MODEL"],
-            language=language,
-            voice_id=os.environ["ELEVEN_VOICE_ID"],
-        ),
+        tts=voice,
         vad=vad,
         # A caller silent this long gets asked whether they are still there (or, after "nog iets?", is done);
         # see Voicemail.on_silence
@@ -55,11 +44,11 @@ async def entrypoint(ctx: JobContext) -> None:
             # The local audio model (v1-mini, Dutch supported): without a version it picks LiveKit Cloud's model in
             # dev/console mode, which needs LiveKit Cloud credentials we don't have
             "turn_detection": inference.TurnDetector(version="v1-mini"),
-            # Callers pause halfway through a phone number; give the turn detector room before it cuts them off
-            "endpointing": {"max_delay": 5.0},
+            "endpointing": {"max_delay": MAX_DELAY},
             # A single word ("ja", "hè", or a phantom "Ja." the STT hears right after a turn) doesn't cut the
             # agent off; real barge-in takes two words or more
-            "interruption": {"min_words": 2},
+            # Plain VAD-based barge-in: the default "adaptive" mode sends caller audio to LiveKit Cloud
+            "interruption": {"mode": "vad", "min_words": 2},
         },
     )
 

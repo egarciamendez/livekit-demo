@@ -2,7 +2,7 @@
 
 import re
 
-# ElevenLabs audio tags ("[thoughtfully]") and filler sounds at the start of a reply ("Hmm… ", "Hmhm. ")
+# Audio tags ("[thoughtfully]": ElevenLabs acts them out, Voxtral would read them aloud) and filler sounds at the start of a reply ("Hmm… ", "Hmhm. ")
 AUDIO_TAG = re.compile(r"\[[^\]\n]{1,40}\]\s*")
 LEADING_FILLER = re.compile(r"^(?:(?:hm+(?:hm)?|uhm+|uh+)\b[.…,!]*\s*)+", re.IGNORECASE)
 

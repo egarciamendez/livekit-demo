@@ -59,6 +59,9 @@ class Locale:
     advice: re.Pattern = NEVER  # absolute no-gos (calls, promises): never spoken by the agent
 
     fillers: Fillers = field(default_factory=Fillers)
+    # Words and phrases the STT should expect, as callers say them ("nul zes" for a Dutch mobile number); used by
+    # speech recognition that takes a vocabulary hint (Voxtral's context bias)
+    speech_hints: tuple[str, ...] = ()
 
     # --- Notes from code to the model (format fields in braces) -------------------------------------------------
     note_wrapper: str = "[{note}]"  # around a note added to the caller's turn, so the model knows who said it

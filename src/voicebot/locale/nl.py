@@ -69,6 +69,8 @@ NL = Locale(
     ),
     # Picked by ear on eleven_v4_turbo (scripts/filler_samples.py)
     fillers=Fillers(("Een moment.", "Even kijken.", "Ogenblikje.")),
+    # Voxtral heard "nul zes" as "Nozes" and "Nou, ze is"
+    speech_hints=("nul zes", "nul", "telefoonnummer", "postcode", "terugbellen"),
     note_wrapper="[Notitie van de code, niet van de beller: {note}]",
     phone_invalid=(
         "Het nummer '{number}' is geen geldig telefoonnummer ({count} cijfers; een Nederlands nummer heeft er 10, "
