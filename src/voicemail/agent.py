@@ -143,7 +143,8 @@ class Voicemail(VoicemailCall):
         # A reaction only right after the message: after "ja, klopt" to a read-back it hangs in the air
         just_told = ends_with(transcript, bericht, self.lang)
         reaction = await safe_reaction(reactie, self.lang, self.reaction_check, REACTION_WAIT) if just_told else ""
-        if reactie and not reaction:
+        # A reaction safe_reaction drops is logged there, with its reason
+        if reactie and not just_told:
             logger.info("reactie niet gezegd, bericht was niet de laatste beurt: {!r}", reactie)
         lines = [reaction, NOTED_URGENT if dringend else "", self.phrase("ask_anything_else")]
         # Not interruptible: a stray "ja" or bit of echo must not cut off the question the caller has to answer
