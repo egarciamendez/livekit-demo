@@ -53,6 +53,7 @@ const call = new Call({
     voices.agent.detach();
     voices.caller.detach();
     transcript.thinking(false);
+    transcript.settle();
     toast(reason);
     // The agent saves just before it hangs up
     window.setTimeout(() => void inbox.load(), 800);

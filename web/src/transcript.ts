@@ -2,6 +2,7 @@ import { cssVar, h, timeOfDay } from "./dom";
 import { envelopeSvg, type Speaker, type VoiceTrace } from "./voice";
 
 type Line = {
+  id: string;
   speaker: Speaker;
   text: string;
   final: boolean;
@@ -56,7 +57,28 @@ export class TranscriptView {
     line.textEl.classList.toggle("italic", !final);
     line.textEl.classList.toggle("opacity-60", !final);
     this.drawWave(line);
+    // A caller turn that is final makes any earlier guess still open stale: the recognizer moved on without it
+    if (final && speaker === "caller") this.drop((l) => l !== line && l.speaker === "caller" && !l.final, line);
     this.scroll();
+  }
+
+  /** The call ended: a guess of the caller's that never became final was never said like that; drop it. */
+  settle(): void {
+    this.drop((l) => l.speaker === "caller" && !l.final);
+    for (const line of this.order) {
+      if (!line.final) this.update(line.id, line.speaker, line.text, true);
+    }
+  }
+
+  private drop(stale: (line: Line) => boolean, before?: Line): void {
+    const end = before ? this.order.indexOf(before) : this.order.length;
+    const gone = new Set(this.order.slice(0, end).filter(stale));
+    if (!gone.size) return;
+    gone.forEach((line) => line.item.remove());
+    this.order = this.order.filter((l) => !gone.has(l));
+    gone.forEach((line) => this.lines.delete(line.id));
+    this.empty.hidden = this.order.length > 0;
+    if (!this.order.length) this.list.append(this.empty);
   }
 
   /** Dots while the voicemail is thinking. */
@@ -106,6 +128,7 @@ export class TranscriptView {
     // A line goes before the thinking dots, which stay last
     this.list.insertBefore(item, this.typing ?? null);
     const line: Line = {
+      id,
       speaker,
       text: "",
       final: false,
